@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Deliverable: {{ deliverable.title }} - OrgMatrix{% endblock %}
+
+{% block page_title %}Delete Deliverable: {{ deliverable.title }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6 offset-md-3">
+        <div class="card">
+            <div class="card-header bg-danger text-white">
+                <strong>Confirm Deletion</strong>
+            </div>
+            <div class="card-body">
+                <p class="alert alert-warning">
+                    Are you sure you want to delete the deliverable <strong>"{{ deliverable.title }}"</strong>?
+                    This action cannot be undone.
+                </p>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'project_detail' deliverable.project.id %}" class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn btn-danger">
+                            Delete Deliverable
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

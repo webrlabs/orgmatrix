@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}OrgMatrix - Organizational Resource Management{% endblock %}
+
+{% block page_title %}Welcome to OrgMatrix{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h2 class="card-title">Personnel Management & Project Matching</h2>
+                <p class="card-text">
+                    OrgMatrix helps you efficiently match personnel with projects based on skills and requirements.
+                    Upload resumes, create projects, and let our system automatically find the best matches.
+                </p>
+                
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card bg-light mb-3">
+                            <div class="card-body">
+                                <h5 class="card-title">
+                                    <i class="bi bi-people"></i> Personnel
+                                </h5>
+                                <p class="card-text">
+                                    Currently tracking <strong>{{ total_people }}</strong> personnel profiles.
+                                </p>
+                                <a href="{% url 'person_list' %}" class="btn btn-primary">View All Personnel</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card bg-light mb-3">
+                            <div class="card-body">
+                                <h5 class="card-title">
+                                    <i class="bi bi-briefcase"></i> Projects
+                                </h5>
+                                <p class="card-text">
+                                    Currently managing <strong>{{ total_projects }}</strong> projects.
+                                </p>
+                                <a href="{% url 'project_list' %}" class="btn btn-primary">View All Projects</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-body">
+                <h3 class="card-title">Getting Started</h3>
+                <ol>
+                    <li>
+                        <strong>Upload Resumes:</strong> Start by <a href="{% url 'upload_resume' %}">uploading resumes</a> 
+                        to automatically extract personnel skills and experience.
+                    </li>
+                    <li>
+                        <strong>Create Projects:</strong> <a href="{% url 'project_create' %}">Create new projects</a> 
+                        with specific skill requirements.
+                    </li>
+                    <li>
+                        <strong>Review Matches:</strong> Explore automatically generated matches between personnel and projects 
+                        based on skill overlap.
+                    </li>
+                    <li>
+                        <strong>Refine Data:</strong> Edit profiles and projects to improve match accuracy.
+                    </li>
+                </ol>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                Quick Actions
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'upload_resume' %}" class="btn btn-outline-primary">
+                        Upload Resume
+                    </a>
+                    <a href="{% url 'project_create' %}" class="btn btn-outline-primary">
+                        Create New Project
+                    </a>
+                    <a href="{% url 'person_list' %}" class="btn btn-outline-secondary">
+                        Browse Personnel
+                    </a>
+                    <a href="{% url 'project_list' %}" class="btn btn-outline-secondary">
+                        Browse Projects
+                    </a>
+                    <a href="{% url 'compute_all_matches' %}" class="btn btn-outline-secondary">
+                        Recompute All Matches
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header bg-light">
+                About OrgMatrix
+            </div>
+            <div class="card-body">
+                <p>
+                    OrgMatrix is a personnel management and project matching system designed to streamline 
+                    the process of assigning the right people to the right projects based on skills and requirements.
+                </p>
+                <p>
+                    Our intelligent matching algorithm analyzes skill overlap to find the best candidates for each project.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

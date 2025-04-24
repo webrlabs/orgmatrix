@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+{% load form_filters %}
+
+{% block title %}{% if form.instance.pk %}Edit Deliverable: {{ form.instance.title }}{% else %}New Deliverable{% endif %} - OrgMatrix{% endblock %}
+
+{% block page_title %}{% if form.instance.pk %}Edit Deliverable: {{ form.instance.title }}{% else %}New Deliverable{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <strong>{% if form.instance.pk %}Edit Deliverable{% else %}New Deliverable{% endif %}</strong>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    {% if not project %}
+                    <!-- Project - Only shown if not pre-selected -->
+                    <div class="mb-3">
+                        <label for="{{ form.project.id_for_label }}" class="form-label">
+                            {{ form.project.label }}
+                        </label>
+                        {{ form.project|addclass:'form-control' }}
+                        {% if form.project.errors %}
+                            <div class="alert alert-danger mt-2">
+                                {{ form.project.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <!-- Hidden project field when project is pre-selected -->
+                    <input type="hidden" name="project" value="{{ project.id }}">
+                    {% endif %}
+                    
+                    <!-- Title -->
+                    <div class="mb-3">
+                        <label for="{{ form.title.id_for_label }}" class="form-label">
+                            {{ form.title.label }}
+                        </label>
+                        {{ form.title|addclass:'form-control' }}
+                        {% if form.title.errors %}
+                            <div class="alert alert-danger mt-2">
+                                {{ form.title.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Description -->
+                    <div class="mb-3">
+                        <label for="{{ form.description.id_for_label }}" class="form-label">
+                            {{ form.description.label }}
+                        </label>
+                        {{ form.description|addclass:'form-control' }}
+                        {% if form.description.errors %}
+                            <div class="alert alert-danger mt-2">
+                                {{ form.description.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Due Date -->
+                    <div class="mb-3">
+                        <label for="{{ form.due_date.id_for_label }}" class="form-label">
+                            {{ form.due_date.label }}
+                        </label>
+                        {{ form.due_date|addclass:'form-control' }}
+                        {% if form.due_date.errors %}
+                            <div class="alert alert-danger mt-2">
+                                {{ form.due_date.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Delivered -->
+                    <div class="mb-3 form-check">
+                        {{ form.delivered|addclass:'form-check-input' }}
+                        <label for="{{ form.delivered.id_for_label }}" class="form-check-label">
+                            {{ form.delivered.label }}
+                        </label>
+                        {% if form.delivered.errors %}
+                            <div class="alert alert-danger mt-2">
+                                {{ form.delivered.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Non-field errors -->
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger mb-3">
+                            {{ form.non_field_errors }}
+                        </div>
+                    {% endif %}
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{% if form.instance.pk %}{% url 'project_detail' form.instance.project.pk %}{% elif project %}{% url 'project_detail' project.pk %}{% else %}{% url 'project_list' %}{% endif %}" 
+                           class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            Save Deliverable
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-light">
+                <strong>Deliverable Information</strong>
+            </div>
+            <div class="card-body">
+                <p>
+                    {% if form.instance.pk %}
+                        Update deliverable details to track project outputs.
+                    {% else %}
+                        Create a new deliverable to document project outcomes.
+                    {% endif %}
+                </p>
+                <ul>
+                    <li><strong>Title:</strong> Clear, descriptive deliverable name</li>
+                    <li><strong>Description:</strong> Details of what will be produced</li>
+                    <li><strong>Due Date:</strong> When the deliverable must be completed</li>
+                    <li><strong>Delivered:</strong> Whether the deliverable has been completed</li>
+                </ul>
+                <div class="alert alert-info">
+                    <strong>Tip:</strong> Deliverables are the tangible outputs your project produces.
+                </div>
+                
+                {% if project %}
+                <div class="alert alert-secondary">
+                    <strong>Project:</strong> {{ project.title }}
+                    {% if project.start_date or project.end_date %}
+                    <div class="mt-2">
+                        {% if project.start_date %}<div>Starts: {{ project.start_date|date:"F j, Y" }}</div>{% endif %}
+                        {% if project.end_date %}<div>Ends: {{ project.end_date|date:"F j, Y" }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

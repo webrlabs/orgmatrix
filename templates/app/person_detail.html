@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+{% load form_filters %}
+
+{% block title %}{{ person.name }} - Personnel Profile - OrgMatrix{% endblock %}
+
+{% block page_title %}Personnel Profile: {{ person.name }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <!-- Basic Information -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span>Basic Information</span>
+                    <a href="{% url 'person_update' person.id %}" class="btn btn-sm btn-light">Edit</a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong>Name:</strong> {{ person.name }}
+                </div>
+                 <div class="mb-3">
+                     <strong>Email:</strong> {{ person.email }}
+                 </div>
+                 <div class="mb-3">
+                     <strong>Position:</strong> {{ person.position|default:"N/A" }}
+                 </div>
+                 <div class="mb-3">
+                     <strong>Supervisor:</strong> 
+                     {% if person.supervisor %}
+                         <a href="{% url 'person_detail' person.supervisor.id %}">{{ person.supervisor.name }}</a>
+                     {% else %}
+                         N/A
+                     {% endif %}
+                 </div>
+                 <div>
+                     <strong>Skills:</strong>
+                    <div class="mt-2">
+                        {% if person.skills %}
+                            {% for skill in person.skills %}
+                                <span class="skill-badge">{{ skill }}</span>
+                            {% endfor %}
+                        {% else %}
+                            <em>No skills listed</em>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Education -->
+        <div class="card mb-4">
+            <div class="card-header bg-light">
+                <strong>Education</strong>
+            </div>
+            <div class="card-body">
+                {% if person.education %}
+                    <div class="education-text">
+                        {{ person.education|linebreaks }}
+                    </div>
+                {% else %}
+                    <p class="text-muted">No education information available.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Work Experience -->
+        <div class="card mb-4">
+            <div class="card-header bg-light">
+                <strong>Work Experience</strong>
+            </div>
+            <div class="card-body">
+                {% if person.experience %}
+                    <div class="experience-text">
+                        {{ person.experience|linebreaks }}
+                    </div>
+                {% else %}
+                    <p class="text-muted">No work experience information available.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <!-- Profile Actions -->
+        <div class="card mb-4">
+            <div class="card-header bg-light">
+                <strong>Actions</strong>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'person_update' person.id %}" class="btn btn-primary">
+                        Edit Profile
+                    </a>
+                    {% if person.resume_file %}
+                        <a href="{{ person.resume_file.url }}" class="btn btn-outline-primary" target="_blank">
+                            View Original Resume
+                        </a>
+                    {% endif %}
+                    <a href="{% url 'person_list' %}" class="btn btn-outline-secondary">
+                        Back to Personnel List
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Project Matches -->
+        <div class="card mb-4">
+            <div class="card-header bg-light">
+                <strong>Project Matches</strong>
+            </div>
+            <div class="card-body">
+                {% if project_matches %}
+                    <div class="list-group">
+                        {% for match in project_matches %}
+                            <a href="{% url 'project_detail' match.project.id %}" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h5 class="mb-1">{{ match.project.title }}</h5>
+                                    <small>
+                                        <span class="match-score 
+                                            {% if match.score >= 0.7 %}match-score-high
+                                            {% elif match.score >= 0.4 %}match-score-medium
+                                            {% else %}match-score-low{% endif %}">
+                                            {{ match.score|floatformat:2 }}
+                                        </span>
+                                    </small>
+                                </div>
+                                <div class="mb-1">
+                                    {% for skill in match.project.required_skills|slice:":3" %}
+                                        <span class="skill-badge">{{ skill }}</span>
+                                    {% endfor %}
+                                    {% if match.project.required_skills|length > 3 %}
+                                        <small class="text-muted">+{{ match.project.required_skills|length|add:"-3" }} more</small>
+                                    {% endif %}
+                                </div>
+                            </a>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-center">No project matches found.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Task Matches -->
+        <div class="card mb-4">
+            <div class="card-header bg-light">
+                <strong>Task Matches</strong>
+            </div>
+            <div class="card-body">
+                {% if task_matches %}
+                    <div class="list-group">
+                        {% for match in task_matches %}
+                            <a href="{% url 'task_detail' match.task.id %}" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h5 class="mb-1">{{ match.task.title }}</h5>
+                                    <small>
+                                        <span class="match-score 
+                                            {% if match.score >= 0.7 %}match-score-high
+                                            {% elif match.score >= 0.4 %}match-score-medium
+                                            {% else %}match-score-low{% endif %}">
+                                            {{ match.score|floatformat:2 }}
+                                        </span>
+                                    </small>
+                                </div>
+                                <div class="mb-1">
+                                    <small class="text-muted">Project: {{ match.task.project.title }}</small>
+                                </div>
+                                <div class="mb-1">
+                                    {% for skill in match.task.required_skills|slice:":3" %}
+                                        <span class="skill-badge">{{ skill }}</span>
+                                    {% endfor %}
+                                    {% if match.task.required_skills|length > 3 %}
+                                        <small class="text-muted">+{{ match.task.required_skills|length|add:"-3" }} more</small>
+                                    {% endif %}
+                                </div>
+                            </a>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-center">No task matches found.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Assigned Tasks -->
+        <div class="card">
+            <div class="card-header bg-light">
+                <strong>Assigned Tasks</strong>
+            </div>
+            <div class="card-body">
+                {% if assigned_tasks %}
+                    <div class="list-group">
+                        {% for task in assigned_tasks %}
+                            <a href="{% url 'task_detail' task.id %}" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h5 class="mb-1">{{ task.title }}</h5>
+                                    <small>
+                                        {% if task.status == 'not_started' %}
+                                            <span class="badge bg-secondary">Not Started</span>
+                                        {% elif task.status == 'in_progress' %}
+                                            <span class="badge bg-primary">In Progress</span>
+                                        {% elif task.status == 'completed' %}
+                                            <span class="badge bg-success">Completed</span>
+                                        {% elif task.status == 'blocked' %}
+                                            <span class="badge bg-danger">Blocked</span>
+                                        {% endif %}
+                                    </small>
+                                </div>
+                                <div class="mb-1">
+                                    <small class="text-muted">Project: {{ task.project.title }}</small>
+                                </div>
+                                <div class="mb-1">
+                                    <small>{{ task.start_date|date:"M j" }} - {{ task.end_date|date:"M j, Y" }}</small>
+                                    {% if task.is_overdue %}
+                                        <span class="badge bg-danger ms-2">Overdue</span>
+                                    {% endif %}
+                                </div>
+                            </a>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-center">No assigned tasks.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

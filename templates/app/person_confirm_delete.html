@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Profile: {{ person.name }} - OrgMatrix{% endblock %}
+
+{% block page_title %}Delete Confirmation{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0">Delete Profile</h5>
+            </div>
+            <div class="card-body">
+                <p class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Are you sure you want to delete the profile for <strong>{{ person.name }}</strong>?
+                </p>
+                <p>This action cannot be undone and will permanently remove:</p>
+                <ul>
+                    <li>All personal information including contact details</li>
+                    <li>All skills and experience data</li>
+                    <li>All project matches associated with this profile</li>
+                    {% if person.resume_file %}
+                    <li>The resume file</li>
+                    {% endif %}
+                </ul>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-between mt-4">
+                        <a href="{% url 'person_detail' person.id %}" class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn btn-danger">
+                            Confirm Delete
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

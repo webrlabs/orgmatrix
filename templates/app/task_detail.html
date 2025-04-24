@@ -1,0 +1,229 @@
+{% extends 'base.html' %}
+{% load form_filters %}
+
+{% block title %}{{ task.title }} - Task Details - OrgMatrix{% endblock %}
+
+{% block page_title %}Task: {{ task.title }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <!-- Task Overview -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span>Task Overview</span>
+                    <div>
+                        <a href="{% url 'task_update' task.id %}" class="btn btn-sm btn-light me-2">Edit</a>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong>Title:</strong> {{ task.title }}
+                </div>
+                <div class="mb-3">
+                    <strong>Project:</strong>
+                    <a href="{% url 'project_detail' task.project.id %}">{{ task.project.title }}</a>
+                </div>
+                {% if task.description %}
+                <div class="mb-3">
+                    <strong>Description:</strong>
+                    <p class="mt-2">{{ task.description|linebreaks }}</p>
+                </div>
+                {% endif %}
+                <div class="mb-3">
+                    <strong>Status:</strong>
+                    {% if task.status == 'not_started' %}
+                        <span class="badge bg-secondary">Not Started</span>
+                    {% elif task.status == 'in_progress' %}
+                        <span class="badge bg-primary">In Progress</span>
+                    {% elif task.status == 'completed' %}
+                        <span class="badge bg-success">Completed</span>
+                    {% elif task.status == 'blocked' %}
+                        <span class="badge bg-danger">Blocked</span>
+                    {% endif %}
+                </div>
+                <div class="mb-3">
+                    <strong>Timeline:</strong>
+                    <span>{{ task.start_date|date:"F j, Y" }} - {{ task.end_date|date:"F j, Y" }}</span>
+                    {% if task.is_overdue %}
+                        <span class="badge bg-danger ms-2">Overdue</span>
+                    {% endif %}
+                </div>
+                <div class="mb-3">
+                    <strong>Assigned Team:</strong>
+                    {% if task.assignments.exists %}
+                        <div class="mt-2">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Person</th>
+                                        <th>Hours Allocated</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for assignment in task.assignments.all %}
+                                        <tr>
+                                            <td>
+                                                <a href="{% url 'person_detail' assignment.person.id %}">{{ assignment.person.name }}</a>
+                                            </td>
+                                            <td>{{ assignment.hours_allocated }} hrs</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                                <tfoot>
+                                    <tr class="table-secondary">
+                                        <th>Total</th>
+                                        <th>{{ total_hours }} hrs</th>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    {% else %}
+                        <span class="text-muted">No team members assigned</span>
+                    {% endif %}
+                </div>
+                <div>
+                    <strong>Required Skills:</strong>
+                    <div class="mt-2">
+                        {% if task.required_skills %}
+                            {% for skill in task.required_skills %}
+                                <span class="skill-badge">{{ skill }}</span>
+                            {% endfor %}
+                        {% else %}
+                            <em>No specific skills required</em>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer text-muted">
+                <div class="d-flex justify-content-between">
+                    <span>Created: {{ task.created_at|date:"F j, Y" }}</span>
+                    <span>Last Updated: {{ task.updated_at|date:"F j, Y" }}</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Personnel Matches -->
+        <div class="card">
+            <div class="card-header bg-light">
+                <strong>Top Personnel Matches</strong>
+            </div>
+            <div class="card-body">
+                {% if matches %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Matching Skills</th>
+                                    <th>Match Score</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for match in matches %}
+                                    <tr>
+                                        <td>
+                                            <a href="{% url 'person_detail' match.person.id %}">
+                                                {{ match.person.name }}
+                                            </a>
+                                        </td>
+                                        <td>
+                                            {% for skill in match.person.skills %}
+                                                {% if skill in task.required_skills %}
+                                                    <span class="skill-badge">{{ skill }}</span>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </td>
+                                        <td>
+                                            <span class="match-score
+                                                {% if match.score >= 0.7 %}match-score-high
+                                                {% elif match.score >= 0.4 %}match-score-medium
+                                                {% else %}match-score-low{% endif %}">
+                                                {{ match.score|floatformat:2 }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <a href="{% url 'person_detail' match.person.id %}" class="btn btn-sm btn-outline-primary">
+                                                View Profile
+                                            </a>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-center">No personnel matches found for this task.</p>
+                    <p class="text-center">
+                        Try <a href="{% url 'task_update' task.id %}">updating the required skills</a> 
+                        or <a href="{% url 'upload_resume' %}">uploading more resumes</a>.
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <!-- Task Actions -->
+        <div class="card mb-4">
+            <div class="card-header bg-light">
+                <strong>Actions</strong>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'task_update' task.id %}" class="btn btn-primary">
+                        Edit Task
+                    </a>
+                    {% if not task.assigned_to and matches %}
+                        <a href="{% url 'task_update' task.id %}" class="btn btn-outline-primary">
+                            Assign Based on Match
+                        </a>
+                    {% endif %}
+                    <a href="{% url 'project_detail' task.project.id %}" class="btn btn-outline-secondary">
+                        Back to Project
+                    </a>
+                    <a href="{% url 'compute_all_matches' %}" class="btn btn-outline-secondary">
+                        Recompute All Matches
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Matching Info -->
+        <div class="card">
+            <div class="card-header bg-light">
+                <strong>Matching Information</strong>
+            </div>
+            <div class="card-body">
+                <p>
+                    Personnel are matched based on skill overlap with task requirements.
+                </p>
+                <div class="mb-3">
+                    <strong>Match Score Legend:</strong>
+                    <ul class="list-unstyled mt-2">
+                        <li>
+                            <span class="match-score match-score-high">0.70 - 1.00</span>: 
+                            Strong match (70%+ of required skills)
+                        </li>
+                        <li>
+                            <span class="match-score match-score-medium">0.40 - 0.69</span>: 
+                            Moderate match (40-69% of required skills)
+                        </li>
+                        <li>
+                            <span class="match-score match-score-low">0.00 - 0.39</span>: 
+                            Weak match (0-39% of required skills)
+                        </li>
+                    </ul>
+                </div>
+                <div class="alert alert-info">
+                    <strong>Tip:</strong> For better matching results, ensure task required skills 
+                    are accurately defined and personnel profiles are up-to-date.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

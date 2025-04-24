@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+
+{% block title %}Projects - OrgMatrix{% endblock %}
+
+{% block page_title %}Projects{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <form method="get" class="d-flex">
+            <input type="text" name="q" class="form-control me-2" placeholder="Search projects by title, description, or skills" 
+                   value="{{ request.GET.q }}">
+            <button type="submit" class="btn btn-primary">Search</button>
+        </form>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'project_create' %}" class="btn btn-success">Create New Project</a>
+    </div>
+</div>
+
+{% if projects %}
+    <div class="card">
+        <div class="card-body">
+            <div class="row">
+                {% for project in projects %}
+                    <div class="col-md-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-header">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <h5 class="mb-0">
+                                        <a href="{% url 'project_detail' project.id %}" class="text-decoration-none">
+                                            {{ project.title }}
+                                        </a>
+                                    </h5>
+                                    <small class="text-muted">
+                                        {{ project.created_at|date:"M d, Y" }}
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <p class="card-text">
+                                    {{ project.description|truncatechars:150 }}
+                                </p>
+                                <div class="mb-3">
+                                    <strong>Required Skills:</strong>
+                                    <div>
+                                        {% if project.required_skills %}
+                                            {% for skill in project.required_skills|slice:":5" %}
+                                                <span class="skill-badge">{{ skill }}</span>
+                                            {% endfor %}
+                                            {% if project.required_skills|length > 5 %}
+                                                <small class="text-muted">+{{ project.required_skills|length|add:"-5" }} more</small>
+                                            {% endif %}
+                                        {% else %}
+                                            <em>No specific skills required</em>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-end">
+                                    <a href="{% url 'project_detail' project.id %}" class="btn btn-sm btn-outline-primary me-2">
+                                        View Matches
+                                    </a>
+                                    <a href="{% url 'project_update' project.id %}" class="btn btn-sm btn-outline-secondary">
+                                        Edit
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Pagination -->
+    {% if is_paginated %}
+    <nav aria-label="Page navigation" class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">&laquo; First</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">Previous</a>
+                </li>
+            {% else %}
+                <li class="page-item disabled">
+                    <a class="page-link" href="#">&laquo; First</a>
+                </li>
+                <li class="page-item disabled">
+                    <a class="page-link" href="#">Previous</a>
+                </li>
+            {% endif %}
+            
+            <li class="page-item active">
+                <span class="page-link">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </span>
+            </li>
+            
+            {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">Next</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">Last &raquo;</a>
+                </li>
+            {% else %}
+                <li class="page-item disabled">
+                    <a class="page-link" href="#">Next</a>
+                </li>
+                <li class="page-item disabled">
+                    <a class="page-link" href="#">Last &raquo;</a>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+    
+{% else %}
+    <div class="card">
+        <div class="card-body">
+            <p class="text-center">No projects found.</p>
+            {% if request.GET.q %}
+                <p class="text-center">
+                    No results matching "{{ request.GET.q }}". 
+                    <a href="{% url 'project_list' %}">Clear search</a>
+                </p>
+            {% else %}
+                <p class="text-center">
+                    Get started by <a href="{% url 'project_create' %}">creating a new project</a>.
+                </p>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

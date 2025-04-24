@@ -1,0 +1,893 @@
+{% extends 'base.html' %}
+{% load form_filters %}
+
+{% block title %}{{ project.title }} - Gantt Chart - OrgMatrix{% endblock %}
+
+{% block page_title %}{{ project.title }} - Gantt Chart{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.dhtmlx.com/gantt/edge/dhtmlxgantt.css">
+<style>
+    .gantt-container {
+        height: 600px;
+        width: 100%;
+        position: relative;
+    }
+
+    .gantt-card {
+        margin-bottom: 20px;
+    }
+
+    .completed {
+        text-decoration: line-through;
+        opacity: 0.7;
+    }
+
+    .is-overdue, .gantt_task_line.overdue .gantt_task_content {
+        color: #dc3545 !important; /* Make overdue text red */
+        font-weight: bold;
+    }
+     .gantt_task_line.overdue {
+         border: 1px solid #dc3545 !important; /* Add red border for overdue items */
+     }
+
+
+    /* Status Colors */
+    .gantt_task_line.status-not_started {
+        background-color: #6c757d;
+        border: 1px solid #5a6268;
+    }
+
+    .gantt_task_line.status-in_progress {
+        background-color: #ffc107;
+        border: 1px solid #d39e00;
+    }
+
+    .gantt_task_line.status-completed {
+        background-color: #28a745;
+        border: 1px solid #1e7e34;
+    }
+     .gantt_task_line.status-completed .gantt_task_progress {
+         background-color: #1e7e34; /* Darker green progress for completed */
+     }
+
+
+    .gantt_task_line.status-blocked {
+        background-color: #dc3545;
+        border: 1px solid #bd2130;
+    }
+
+    /* Role Colors - Applied via border */
+    .gantt_task_line.role-engineer { border-left: 5px solid #007bff !important; }
+    .gantt_task_line.role-designer { border-left: 5px solid #6f42c1 !important; }
+    .gantt_task_line.role-manager { border-left: 5px solid #fd7e14 !important; }
+    .gantt_task_line.role-analyst { border-left: 5px solid #20c997 !important; }
+    .gantt_task_line.role-default { border-left: none; } /* No specific role border */
+
+
+    /* Milestone and Deliverable Styles based on item_type */
+    .gantt_task_line.item_type_milestone .gantt_task_content,
+    .gantt_task_line.item_type_deliverable .gantt_task_content {
+        display: none; /* Hide text inside milestone/deliverable shape */
+    }
+    .gantt_task_line.item_type_milestone {
+        background-color: #dc3545 !important; /* Red diamond */
+        border: 1px solid #bd2130 !important;
+        width: 14px !important; /* Smaller size */
+        height: 14px !important;
+        margin-top: 7px !important; /* Adjust vertical alignment for smaller size */
+        border-radius: 0 !important;
+        transform: rotate(45deg);
+        -webkit-transform: rotate(45deg);
+        -ms-transform: rotate(45deg);
+    }
+
+    .gantt_task_line.item_type_deliverable {
+        background-color: #28a745 !important; /* Green circle */
+        border: 1px solid #1e7e34 !important;
+        width: 14px !important; /* Smaller size */
+        height: 14px !important;
+        margin-top: 7px !important; /* Adjust vertical alignment */
+        border-radius: 50% !important;
+    }
+
+
+    /* Current Date Line */
+    .gantt_today_marker { /* DHTMLX class for the marker */
+        background-color: red;
+        opacity: 0.8;
+    }
+    .gantt_today_marker .gantt_marker_content { /* Style the text */
+        color: white;
+        background-color: red;
+        padding: 2px 5px;
+        border-radius: 3px;
+        font-size: 0.8em;
+        top: -20px !important; /* Position text above the line */
+    }
+
+
+    /* Control Panel */
+    .gantt-controls {
+        margin-bottom: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    /* Legend */
+    .gantt-legend {
+        display: flex;
+        flex-wrap: wrap;
+        margin: 15px 0;
+        gap: 15px;
+    }
+
+    .legend-section {
+        margin-right: 20px;
+    }
+
+    .legend-title {
+        font-weight: bold;
+        margin-bottom: 5px;
+    }
+
+    .legend-items {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .legend-item {
+        display: flex;
+        align-items: center;
+        margin-right: 10px;
+    }
+
+    .legend-color {
+        width: 15px;
+        height: 15px;
+        margin-right: 5px;
+        border: 1px solid rgba(0,0,0,0.2);
+    }
+     .legend-color.milestone-shape {
+         transform: rotate(45deg);
+         -webkit-transform: rotate(45deg);
+         -ms-transform: rotate(45deg);
+     }
+     .legend-color.deliverable-shape {
+         border-radius: 50%;
+     }
+
+
+    /* Add buttons on the chart */
+    .add-item-button {
+        position: absolute;
+        right: 15px;
+        top: 15px;
+        z-index: 100;
+    }
+
+    .add-menu {
+        display: none;
+        position: absolute;
+        background: white;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        padding: 5px 0;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        z-index: 101;
+    }
+
+    .add-menu a {
+        display: block;
+        padding: 5px 15px;
+        text-decoration: none;
+        color: #333;
+    }
+
+    .add-menu a:hover {
+        background-color: #f5f5f5;
+    }
+
+    /* Task filters */
+    .task-filters {
+        display: flex;
+        flex-wrap: wrap;
+        margin-bottom: 15px;
+        gap: 10px;
+    }
+
+    /* Status indicator colors */
+    .status-color {
+        width: 15px;
+        height: 15px;
+        margin-right: 5px;
+        display: inline-block;
+        border: 1px solid rgba(0,0,0,0.1);
+    }
+
+    .status-color-not_started { background-color: #6c757d; }
+    .status-color-in_progress { background-color: #ffc107; }
+    .status-color-completed { background-color: #28a745; }
+    .status-color-blocked { background-color: #dc3545; }
+
+    /* Role indicator colors */
+    .role-color {
+        width: 5px;
+        height: 15px;
+        margin-right: 5px;
+        display: inline-block;
+    }
+
+    .role-color-engineer { background-color: #007bff; }
+    .role-color-designer { background-color: #6f42c1; }
+    .role-color-manager { background-color: #fd7e14; }
+    .role-color-analyst { background-color: #20c997; }
+
+    /* Task row styles from the original, keeping these for the sidebar tasks */
+    .task-row {
+        padding: 10px;
+        margin-bottom: 5px;
+        border-left: 4px solid #007bff;
+        background-color: #f8f9fa;
+    }
+
+    .milestone-marker {
+        width: 20px;
+        height: 20px;
+        background-color: #dc3545;
+        -webkit-transform: rotate(45deg);
+        -ms-transform: rotate(45deg);
+        transform: rotate(45deg);
+        display: inline-block;
+        margin-right: 10px;
+    }
+
+    .deliverable-marker {
+        width: 20px;
+        height: 20px;
+        background-color: #28a745;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 10px;
+    }
+
+    .status-not-started { background-color: #f8f9fa; border-left-color: #6c757d; }
+    .status-in-progress { background-color: #fff3cd; border-left-color: #ffc107; }
+    .status-completed { background-color: #e8f8e8; border-left-color: #28a745; }
+    .status-blocked { background-color: #ffe8e8; border-left-color: #dc3545; }
+
+    /* Dependencies and current date line */
+    .dependency-line {
+        position: absolute;
+        background-color: #999;
+        height: 1px;
+        z-index: 10;
+    }
+
+    .current-date-line {
+        position: absolute;
+        background-color: #f00;
+        width: 2px;
+        z-index: 11;
+    }
+
+    /* Zoom controls */
+    .zoom-controls {
+        position: absolute;
+        right: 15px;
+        bottom: 15px;
+        z-index: 100;
+        background-color: white;
+        padding: 5px;
+        border-radius: 4px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12 mb-3">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span>Project Timeline</span>
+                    <div>
+                        <a href="{% url 'project_detail' project.id %}" class="btn btn-sm btn-light">
+                            Back to Project
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="project-info mb-4">
+                    <h5>{{ project.title }}</h5>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Start Date:</strong> {% if project.start_date %}{{ project.start_date|date:"F j, Y" }}{% else %}Not set{% endif %}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>End Date:</strong> {% if project.end_date %}{{ project.end_date|date:"F j, Y" }}{% else %}Not set{% endif %}</p>
+                        </div>
+                    </div>
+                    <div class="progress mb-2" style="height: 20px;">
+                        <div class="progress-bar" role="progressbar" style="width: {% if project.progress != None %}{{ project.progress }}{% else %}0{% endif %}%;"
+                             aria-valuenow="{% if project.progress != None %}{{ project.progress }}{% else %}0{% endif %}" aria-valuemin="0" aria-valuemax="100">
+                            {% if project.progress != None %}{{ project.progress }}{% else %}0{% endif %}%
+                        </div>
+                    </div>
+                    <div class="text-muted small">Progress based on completed tasks</div>
+                </div>
+
+                <!-- Controls and Legend -->
+                <div class="gantt-controls">
+                    <div class="btn-group" role="group">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="zoom-in"><i class="fas fa-search-plus"></i> Zoom In</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="zoom-out"><i class="fas fa-search-minus"></i> Zoom Out</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="reset-zoom"><i class="fas fa-sync"></i> Reset</button>
+                    </div>
+
+                    <div class="btn-group ms-2">
+                        <div class="dropdown">
+                            <button class="btn btn-outline-primary btn-sm dropdown-toggle" type="button" id="addItemDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-plus"></i> Add Item
+                            </button>
+                            <ul class="dropdown-menu" aria-labelledby="addItemDropdown">
+                                <li><a class="dropdown-item" href="{% url 'task_create' project_id=project.id %}">Add Task</a></li>
+                                <li><a class="dropdown-item" href="{% url 'milestone_create' project_id=project.id %}">Add Milestone</a></li>
+                                <li><a class="dropdown-item" href="{% url 'deliverable_create' project_id=project.id %}">Add Deliverable</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="gantt-legend">
+                    <div class="legend-section">
+                        <div class="legend-title">Item Types</div>
+                        <div class="legend-items">
+                            <div class="legend-item">
+                                <div class="legend-color" style="background-color: #6c757d;"></div> <!-- Example Task Color -->
+                                <span>Task</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color milestone-shape" style="background-color: #dc3545;"></div>
+                                <span>Milestone</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color deliverable-shape" style="background-color: #28a745;"></div>
+                                <span>Deliverable</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="legend-section">
+                        <div class="legend-title">Status</div>
+                        <div class="legend-items">
+                            <div class="legend-item"><div class="status-color status-color-not_started"></div><span>Not Started</span></div>
+                            <div class="legend-item"><div class="status-color status-color-in_progress"></div><span>In Progress</span></div>
+                            <div class="legend-item"><div class="status-color status-color-completed"></div><span>Completed</span></div>
+                            <div class="legend-item"><div class="status-color status-color-blocked"></div><span>Blocked</span></div>
+                        </div>
+                    </div>
+
+                    <div class="legend-section">
+                        <div class="legend-title">Roles (Example)</div>
+                        <div class="legend-items">
+                            <div class="legend-item"><div class="role-color role-color-engineer"></div><span>Engineer</span></div>
+                            <div class="legend-item"><div class="role-color role-color-designer"></div><span>Designer</span></div>
+                            <div class="legend-item"><div class="role-color role-color-manager"></div><span>Manager</span></div>
+                            <div class="legend-item"><div class="role-color role-color-analyst"></div><span>Analyst</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gantt Chart Container -->
+                <div class="gantt-container">
+                    <div id="gantt_here" style="width: 100%; height: 100%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Tasks -->
+    <div class="col-md-4">
+        <div class="card gantt-card">
+            <div class="card-header bg-light">
+                <div class="d-flex justify-content-between align-items-center">
+                    <strong>Tasks</strong>
+                    <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-sm btn-primary">
+                        Add Task
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if tasks %}
+                    <div class="task-list">
+                        {% for task in tasks %}
+                            <div class="task-row status-{{ task.status }} {% if task.is_overdue %}is-overdue{% endif %}">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1 {% if task.status == 'completed' %}completed{% endif %}">{{ task.title }}</h6>
+                                        <div class="small text-muted">
+                                            {{ task.start_date|date:"M j" }} - {{ task.end_date|date:"M j, Y" }}
+                                            {% if task.assigned_to %}
+                                                | Assigned to: {{ task.assigned_to.name }}
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <a href="{% url 'task_update' task.id %}" class="btn btn-sm btn-outline-secondary">
+                                            Edit
+                                        </a>
+                                    </div>
+                                </div>
+                                {% if task.is_overdue and task.status != 'completed' %}
+                                    <div class="small is-overdue mt-1">
+                                        Overdue by {{ task.days_remaining|abs }} days
+                                    </div>
+                                {% elif task.status != 'completed' %}
+                                    <div class="small mt-1">
+                                        {{ task.days_remaining }} days remaining
+                                    </div>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-center">No tasks created yet.</p>
+                    <p class="text-center">
+                        <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-primary">
+                            Create First Task
+                        </a>
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Milestones -->
+    <div class="col-md-4">
+        <div class="card gantt-card">
+            <div class="card-header bg-light">
+                <div class="d-flex justify-content-between align-items-center">
+                    <strong>Milestones</strong>
+                    <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-sm btn-primary">
+                        Add Milestone
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if milestones %}
+                    <div class="task-list">
+                        {% for milestone in milestones %}
+                            <div class="task-row {% if milestone.is_overdue %}is-overdue{% endif %}">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="d-flex align-items-center">
+                                            <span class="milestone-marker"></span>
+                                            <h6 class="mb-1 {% if milestone.completed %}completed{% endif %}">{{ milestone.title }}</h6>
+                                        </div>
+                                        <div class="small text-muted">
+                                            {{ milestone.date|date:"F j, Y" }}
+                                            {% if milestone.completed %}
+                                                <span class="text-success">✓ Completed</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <a href="{% url 'milestone_update' milestone.id %}" class="btn btn-sm btn-outline-secondary">
+                                            Edit
+                                        </a>
+                                    </div>
+                                </div>
+                                {% if milestone.is_overdue %}
+                                    <div class="small is-overdue mt-1">
+                                        Overdue milestone
+                                    </div>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-center">No milestones created yet.</p>
+                    <p class="text-center">
+                        <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-primary">
+                            Create First Milestone
+                        </a>
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Deliverables -->
+    <div class="col-md-4">
+        <div class="card gantt-card">
+            <div class="card-header bg-light">
+                <div class="d-flex justify-content-between align-items-center">
+                    <strong>Deliverables</strong>
+                    <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-sm btn-primary">
+                        Add Deliverable
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if deliverables %}
+                    <div class="task-list">
+                        {% for deliverable in deliverables %}
+                            <div class="task-row {% if deliverable.is_overdue %}is-overdue{% endif %}">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="d-flex align-items-center">
+                                            <span class="deliverable-marker"></span>
+                                            <h6 class="mb-1 {% if deliverable.delivered %}completed{% endif %}">{{ deliverable.title }}</h6>
+                                        </div>
+                                        <div class="small text-muted">
+                                            Due: {{ deliverable.due_date|date:"F j, Y" }}
+                                            {% if deliverable.delivered %}
+                                                <span class="text-success">✓ Delivered</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <a href="{% url 'deliverable_update' deliverable.id %}" class="btn btn-sm btn-outline-secondary">
+                                            Edit
+                                        </a>
+                                    </div>
+                                </div>
+                                {% if deliverable.is_overdue %}
+                                    <div class="small is-overdue mt-1">
+                                        Overdue deliverable
+                                    </div>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-center">No deliverables created yet.</p>
+                    <p class="text-center">
+                        <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-primary">
+                            Create First Deliverable
+                        </a>
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- DHTMLX Gantt -->
+<script src="https://cdn.dhtmlx.com/gantt/edge/dhtmlxgantt.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize DHTMLX Gantt
+        gantt.config.date_format = "%Y-%m-%d";
+        gantt.config.xml_date = "%Y-%m-%d"; // Date format from server
+
+        // Configure scales
+        gantt.config.scales = [
+            {unit: "month", step: 1, format: "%F, %Y"},
+            {unit: "week", step: 1, format: "Week #%W"},
+            {unit: "day", step: 1, format: "%d %M"}
+        ];
+        gantt.config.scale_height = 50;
+
+        // Configure columns
+        gantt.config.columns = [
+            {name: "text", label: "Task name", tree: true, width: '*', resize: true},
+            {name: "start_date", label: "Start", align: "center", width: 90, template: function(task) {
+                if (!task.start_date) return "";
+                const date = gantt.date.parseDate(task.start_date, gantt.config.xml_date);
+                return gantt.templates.date_grid(date, task);
+            }},
+            {name: "duration", label: "Duration", align: "center", width: 60},
+            {name: "add", width: 44}
+        ];
+
+        // Enable features
+        gantt.config.show_links = true;
+        gantt.plugins({ tooltip: true, marker: true, zoom: true });
+        gantt.config.auto_scheduling = true;
+        gantt.config.auto_scheduling_strict = true;
+
+        // Lightbox configuration
+        gantt.config.lightbox.sections = [
+            {name: "description", height: 70, map_to: "text", type: "textarea", focus: true},
+            {name: "item_type_select", height: 22, map_to: "item_type", type: "select", options: [
+                {key: "task", label: "Task"},
+                {key: "milestone", label: "Milestone"},
+                {key: "deliverable", label: "Deliverable"}
+            ]},
+            {name: "time", type: "duration", map_to: "auto"}
+        ];
+         // Map lightbox 'type' selection back to our custom 'item_type' and DHTMLX 'type'
+         gantt.attachEvent("onLightboxSave", function(id, task, is_new){
+             if(task.item_type === 'milestone' || task.item_type === 'deliverable'){
+                 task.type = gantt.config.types.milestone; // Render as milestone
+                 task.duration = 0; // Milestones have 0 duration
+             } else {
+                 task.type = gantt.config.types.task; // Render as task
+             }
+             return true;
+         });
+
+
+        // --- Customizations ---
+        gantt.templates.task_class = function(start, end, task) {
+            let classes = [];
+            if (task.item_type) classes.push("item_type_" + task.item_type); // Use item_type for styling
+            if (task.status) classes.push("status-" + task.status);
+            if (task.role) classes.push("role-" + task.role);
+
+            let isOverdue = false;
+            if (task.item_type === 'milestone') isOverdue = task.is_overdue && !task.completed;
+            else if (task.item_type === 'deliverable') isOverdue = task.is_overdue && !task.delivered;
+            else isOverdue = task.is_overdue && task.status !== 'completed';
+            if (isOverdue) classes.push("overdue");
+
+            return classes.join(" ");
+        };
+
+        gantt.templates.tooltip_text = function(start, end, task) {
+            let tooltip = `<b>${task.text}</b><br/>`;
+            const format = gantt.date.date_to_str(gantt.config.tooltip_date_format || "%M %d, %Y");
+            let isOverdue = false;
+
+            if (task.item_type === "milestone") {
+                tooltip += `Date: ${format(start)}`;
+                if (task.completed) tooltip += "<br/><span style='color: green;'>✓ Completed</span>";
+                isOverdue = task.is_overdue && !task.completed;
+            } else if (task.item_type === "deliverable") {
+                tooltip += `Due: ${format(start)}`;
+                 if (task.delivered) tooltip += "<br/><span style='color: green;'>✓ Delivered</span>";
+                 isOverdue = task.is_overdue && !task.delivered;
+            } else { // Task
+                tooltip += `Start: ${format(start)}<br/>`;
+                tooltip += `End: ${format(end)}<br/>`;
+                let statusText = task.status ? task.status.replace(/_/g, ' ') : 'Not set';
+                statusText = statusText.charAt(0).toUpperCase() + statusText.slice(1);
+                tooltip += `Status: ${statusText}<br/>`;
+                if (task.assignees && task.assignees.length > 0) {
+                    tooltip += "Assigned: " + task.assignees.map(a => a.name).join(", ");
+                }
+                 isOverdue = task.is_overdue && task.status !== 'completed';
+            }
+            if (isOverdue) tooltip += "<br/><span style='color: red;'>⚠️ OVERDUE</span>";
+            return tooltip;
+        };
+
+        // --- Initialization and Data Loading ---
+        gantt.init("gantt_here");
+        console.log("Gantt initialized.");
+
+        // Add current date marker
+        var date_to_str = gantt.date.date_to_str(gantt.config.task_date);
+        var today = new Date();
+        gantt.addMarker({
+            start_date: today,
+            css: "gantt_today_marker",
+            text: "Today",
+            title: date_to_str(today)
+        });
+        console.log("Today marker added.");
+
+        // Fetch and load data
+        fetch('{% url "project_gantt_data" project.id %}')
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                console.log("Fetch response OK.");
+                return response.json();
+            })
+            .then(data => {
+                console.log("Data received for Gantt:", data);
+                if (!data || typeof data !== 'object') throw new Error("Invalid data format received.");
+
+                const ganttData = { data: [], links: [] };
+
+                // Process tasks
+                (data.tasks || []).forEach(task => {
+                    let role = "default";
+                    if (task.assignees && task.assignees.length > 0) {
+                        const roles = ["engineer", "designer", "manager", "analyst"];
+                        let hash = 0;
+                        for (let i = 0; i < task.assignees[0].name.length; i++) hash = task.assignees[0].name.charCodeAt(i) + ((hash << 5) - hash);
+                        role = roles[Math.abs(hash) % roles.length];
+                    }
+                    ganttData.data.push({
+                        id: task.id,
+                        text: task.name,
+                        start_date: task.start, // Keep as string "YYYY-MM-DD"
+                        end_date: task.end,     // Provide end_date for DHTMLX to calculate duration
+                        status: task.status,
+                        assignees: task.assignees || [],
+                        is_overdue: task.is_overdue,
+                        item_type: 'task', // Custom type
+                        type: gantt.config.types.task, // DHTMLX type
+                        role: role,
+                        open: true
+                    });
+                });
+
+                // Process milestones
+                (data.milestones || []).forEach(milestone => {
+                    ganttData.data.push({
+                        id: milestone.id,
+                        text: milestone.name,
+                        start_date: milestone.date, // Keep as string "YYYY-MM-DD"
+                        type: gantt.config.types.milestone, // DHTMLX type
+                        item_type: 'milestone', // Custom type
+                        completed: milestone.completed,
+                        is_overdue: milestone.is_overdue,
+                        readonly: true,
+                        duration: 0 // Milestones have 0 duration
+                    });
+                });
+
+                // Process deliverables
+                (data.deliverables || []).forEach(deliverable => {
+                     ganttData.data.push({
+                        id: deliverable.id,
+                        text: deliverable.name,
+                        start_date: deliverable.date, // Keep as string "YYYY-MM-DD"
+                        type: gantt.config.types.milestone, // Render like a milestone
+                        item_type: "deliverable", // Custom type
+                        delivered: deliverable.delivered,
+                        is_overdue: deliverable.is_overdue,
+                        readonly: true,
+                        duration: 0 // Deliverables rendered as milestones have 0 duration
+                    });
+                });
+
+                // Process dependencies
+                (data.dependencies || []).forEach(dependency => {
+                    const sourceExists = ganttData.data.some(item => item.id === dependency.source);
+                    const targetExists = ganttData.data.some(item => item.id === dependency.target);
+                    if (sourceExists && targetExists) {
+                        ganttData.links.push({
+                            id: dependency.id,
+                            source: dependency.source,
+                            target: dependency.target,
+                            type: gantt.config.links.finish_to_start
+                        });
+                    } else {
+                        console.warn(`Skipping dependency ${dependency.id}: Source (${dependency.source}) or Target (${dependency.target}) task not found.`);
+                    }
+                });
+
+                console.log("Formatted Gantt Data for parsing:", ganttData);
+                try {
+                    gantt.parse(ganttData);
+                    console.log("Gantt data parsed successfully.");
+                } catch (parseError) {
+                     console.error("Error parsing Gantt data:", parseError);
+                      document.getElementById('gantt_here').innerHTML = `<div class="alert alert-danger">Error displaying Gantt chart: ${parseError.message}</div>`;
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching or processing Gantt data:', error);
+                document.getElementById('gantt_here').innerHTML = `<div class="alert alert-danger">Failed to load or process Gantt chart data: ${error.message}</div>`;
+            });
+
+        // --- Event Handlers ---
+        document.getElementById('zoom-in').addEventListener('click', () => gantt.ext.zoom.zoomIn());
+        document.getElementById('zoom-out').addEventListener('click', () => gantt.ext.zoom.zoomOut());
+        document.getElementById('reset-zoom').addEventListener('click', () => {
+             gantt.config.scales = [ // Reset scales
+                {unit: "month", step: 1, format: "%F, %Y"},
+                {unit: "week", step: 1, format: "Week #%W"},
+                {unit: "day", step: 1, format: "%d %M"}
+            ];
+            gantt.render();
+            console.log("Zoom reset.");
+        });
+
+        gantt.attachEvent("onTaskClick", function(id, e) {
+            if (e.target.closest(".gantt_task_link") || e.target.closest(".gantt_add")) return true;
+            const task = gantt.getTask(id);
+            if (!task) return true;
+            let url = '';
+            // Use item_type for navigation logic
+             if (task.item_type === 'milestone') url = `/milestones/${id.replace('milestone_', '')}/edit/`;
+             else if (task.item_type === 'deliverable') url = `/deliverables/${id.replace('deliverable_', '')}/edit/`;
+             else if (task.item_type === 'task') url = `/tasks/${id.replace('task_', '')}/edit/`;
+            if (url) window.location.href = url;
+            return true;
+        });
+
+        // Optional: Backend integration for updates
+        /*
+        gantt.createDataProcessor({
+             task: {
+                 update: (data) => // POST updated task data,
+                 create: (data) => // POST new task data,
+                 delete: (id) => // DELETE task
+             },
+             link: {
+                 update: (data) => // POST updated link data,
+                 create: (data) => // POST new link data,
+                 delete: (id) => // DELETE link
+             }
+         });
+        */
+    });
+</script>
+{% endblock %}
+
+</final_file_content>
+
+IMPORTANT: For any future changes to this file, use the final_file_content shown above as your reference. This content reflects the current state of the file, including any auto-formatting (e.g., if you used single quotes but the formatter converted them to double quotes). Always base your SEARCH/REPLACE operations on this final version to ensure accuracy.
+
+
+
+New problems detected after saving the file:
+templates/app/project_gantt.html
+- [css Error] Line 317: at-rule or selector expected
+- [css Error] Line 317: at-rule or selector expected
+- [css Error] Line 317: at-rule or selector expected
+- [css Error] Line 317: at-rule or selector expected
+- [css Error] Line 317: at-rule or selector expected
+- [css Error] Line 317: property value expected
+- [css Error] Line 317: { expected
+- [css Error] Line 317: { expected
+- [css Error] Line 317: { expected<environment_details>
+# VSCode Visible Files
+templates/app/project_gantt.html
+
+# VSCode Open Tabs
+app/nlp_resume_parser.py
+orgmatrix/urls.py
+templates/base.html
+templates/app/home.html
+templates/app/project_list.html
+app/templatetags/__init__.py
+Dockerfile
+templates/app/person_detail.html
+templates/app/task_detail.html
+templates/app/task_form.html
+templates/app/project_form.html
+templates/app/person_form.html
+orgmatrix/settings.py
+requirements.txt
+docs/requirements_document.md
+app/models.py
+templates/app/project_gantt.html
+app/views.py
+app/templatetags/form_filters.py
+.env.example
+.env
+templates/app/task_confirm_delete.html
+templates/app/milestone_confirm_delete.html
+templates/app/deliverable_confirm_delete.html
+templates/app/milestone_form.html
+templates/app/deliverable_form.html
+app/urls.py
+templates/app/project_detail.html
+app/forms.py
+app/admin.py
+templates/app/person_confirm_delete.html
+templates/app/person_list.html
+app/llm_resume_parser.py
+templates/app/upload_resume.html
+README.md
+.gitignore
+test_llm_parser.py
+
+# Recently Modified Files
+These files have been modified since you last accessed them (file was just edited so you may need to re-read it before editing):
+templates\app\project_gantt.html
+
+# Current Time
+4/21/2025, 10:08:08 PM (America/New_York, UTC-4:00)
+
+# Context Window Usage
+306,785 / 1,048.576K tokens used (29%)
+
+# Current Mode
+ACT MODE
+</environment_details>

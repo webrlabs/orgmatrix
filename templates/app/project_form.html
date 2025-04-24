@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% load form_filters %}
+
+{% block title %}{% if form.instance.pk %}Edit Project: {{ form.instance.title }}{% else %}New Project{% endif %} - OrgMatrix{% endblock %}
+
+{% block page_title %}{% if form.instance.pk %}Edit Project: {{ form.instance.title }}{% else %}New Project{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <!-- Title -->
+                    <div class="mb-3">
+                        <label for="{{ form.title.id_for_label }}" class="form-label">
+                            {{ form.title.label }}
+                        </label>
+                        {{ form.title|addclass:'form-control' }}
+                        {% if form.title.errors %}
+                            <div class="alert alert-danger mt-2">
+                                {{ form.title.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Description -->
+                    <div class="mb-3">
+                        <label for="{{ form.description.id_for_label }}" class="form-label">
+                            {{ form.description.label }}
+                        </label>
+                        {{ form.description|addclass:'form-control' }}
+                        {% if form.description.errors %}
+                            <div class="alert alert-danger mt-2">
+                                {{ form.description.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Required Skills -->
+                    <div class="mb-3">
+                        <label for="{{ form.required_skills.id_for_label }}" class="form-label">
+                            {{ form.required_skills.label }}
+                        </label>
+                        {{ form.required_skills|addclass:'form-control' }}
+                        <div class="form-text text-muted">
+                            {{ form.required_skills.help_text }}
+                        </div>
+                        {% if form.required_skills.errors %}
+                            <div class="alert alert-danger mt-2">
+                                {{ form.required_skills.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{% if form.instance.pk %}{% url 'project_detail' form.instance.pk %}{% else %}{% url 'project_list' %}{% endif %}" 
+                           class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            Save Project
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-light">
+                <strong>Project Information</strong>
+            </div>
+            <div class="card-body">
+                <p>
+                    {% if form.instance.pk %}
+                        Update your project details to improve matching accuracy.
+                    {% else %}
+                        Create a new project with relevant details and required skills.
+                    {% endif %}
+                </p>
+                <ul>
+                    <li><strong>Title:</strong> A clear, descriptive name for the project</li>
+                    <li><strong>Description:</strong> Detailed explanation of the project goals and scope</li>
+                    <li><strong>Required Skills:</strong> Skills needed for the project, separated by commas</li>
+                </ul>
+                <div class="alert alert-info">
+                    <strong>Tip:</strong> Be specific with required skills to get more accurate personnel matches.
+                </div>
+                
+                {% if form.instance.pk %}
+                <div class="alert alert-warning">
+                    <strong>Note:</strong> Changing required skills will automatically recalculate 
+                    personnel matches for this project when you save.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Custom template filter replacement to add classes to form fields
+    document.addEventListener('DOMContentLoaded', function() {
+        // This is needed because Django's addclass filter is not available by default
+        // We're implementing it in JavaScript instead
+        const formControls = document.querySelectorAll('.form-control');
+        formControls.forEach(function(el) {
+            // Ensure textareas have appropriate height
+            if (el.tagName === 'TEXTAREA') {
+                el.style.minHeight = '100px';
+            }
+        });
+    });
+</script>
+{% endblock %}

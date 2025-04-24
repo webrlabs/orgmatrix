@@ -1,0 +1,60 @@
+from django.urls import path
+from django.conf import settings
+from django.conf.urls.static import static
+from django.shortcuts import render
+
+from app.views import (
+    home, upload_resume, PersonListView, PersonDetailView, 
+    PersonUpdateView, PersonDeleteView, ProjectListView, 
+    ProjectCreateView, ProjectDetailView, ProjectUpdateView,
+    compute_match_score, compute_matches_for_project, compute_matches_for_task,
+    compute_all_matches, org_chart_view, project_gantt_view, project_gantt_data,
+
+    TaskCreateView, TaskUpdateView, TaskDetailView, TaskDeleteView,
+    MilestoneCreateView, MilestoneUpdateView, MilestoneDeleteView,
+    DeliverableCreateView, DeliverableUpdateView, DeliverableDeleteView,
+)
+
+from .chat import chat_interface, process_chat_message
+
+urlpatterns = [
+    # Home page
+    path('', home, name='home'),
+    
+    # Other app views
+    path('upload-resume/', upload_resume, name='upload_resume'),
+    path('people/', PersonListView.as_view(), name='person_list'),
+    path('person/<int:pk>/', PersonDetailView.as_view(), name='person_detail'),
+    path('person/<int:pk>/update/', PersonUpdateView.as_view(), name='person_update'),
+    path('person/<int:pk>/delete/', PersonDeleteView.as_view(), name='person_delete'),
+    path('projects/', ProjectListView.as_view(), name='project_list'),
+    path('project/create/', ProjectCreateView.as_view(), name='project_create'),
+    path('project/<int:pk>/', ProjectDetailView.as_view(), name='project_detail'),
+    path('project/<int:pk>/update/', ProjectUpdateView.as_view(), name='project_update'),
+    path('project/<int:project_id>/task_create/', TaskCreateView.as_view(), name='task_create'),
+    path('task/<int:pk>/update/', TaskUpdateView.as_view(), name='task_update'),
+    path('task/<int:pk>/', TaskDetailView.as_view(), name='task_detail'),
+    path('task/<int:pk>/delete/', TaskDeleteView.as_view(), name='task_delete'),
+    path('project/<int:project_id>/milestone_create/', MilestoneCreateView.as_view(), name='milestone_create'),
+    path('milestone/<int:pk>/update/', MilestoneUpdateView.as_view(), name='milestone_update'),
+    path('milestone/<int:pk>/delete/', MilestoneDeleteView.as_view(), name='milestone_delete'),
+    path('project/<int:project_id>/deliverable_create/', DeliverableCreateView.as_view(), name='deliverable_create'),
+    path('deliverable/<int:pk>/update/', DeliverableUpdateView.as_view(), name='deliverable_update'),
+    path('deliverable/<int:pk>/delete/', DeliverableDeleteView.as_view(), name='deliverable_delete'),
+
+    path('compute_match_score/', compute_match_score, name='compute_match_score'),
+    path('compute_matches_for_project/', compute_matches_for_project, name='compute_matches_for_project'),
+    path('compute_matches_for_task/', compute_matches_for_task, name='compute_matches_for_task'),
+    path('compute_all_matches/', compute_all_matches, name='compute_all_matches'),
+    path('org-chart/', org_chart_view, name='org_chart'),
+    path('project_gantt/<int:pk>/', project_gantt_view, name='project_gantt'),
+    path('project_gantt_data/<int:pk>/', project_gantt_data, name='project_gantt_data'),
+
+    # AI Assistant Chat Interface
+    path('chat/', chat_interface, name='chat_interface'),
+    path('chat/process/', process_chat_message, name='process_chat_message'),
+]
+
+# Add media url patterns in development
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

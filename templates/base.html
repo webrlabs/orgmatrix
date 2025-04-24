@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}OrgMatrix - Organizational Resource Management{% endblock %}</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- HTMX for interactive components -->
+    <script src="https://unpkg.com/htmx.org@1.9.2"></script>
+    
+    <!-- Custom CSS -->
+    <style>
+        .footer {
+            margin-top: 2rem;
+            padding: 1rem 0;
+            background-color: #f8f9fa;
+            text-align: center;
+        }
+        .skill-badge {
+            background-color: #e9ecef;
+            border-radius: 6px;
+            padding: 0.3rem 0.6rem;
+            margin: 0.2rem;
+            display: inline-block;
+        }
+        .match-score {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        .match-score-high {
+            color: #28a745;
+        }
+        .match-score-medium {
+            color: #fd7e14;
+        }
+        .match-score-low {
+            color: #dc3545;
+        }
+    </style>
+    
+    {% block extra_css %}{% endblock %}
+    
+    <!-- Extra head content (scripts, etc) -->
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="{% url 'home' %}">OrgMatrix</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'home' %}">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/upload-resume/">Upload Resume</a>
+                    </li>
+                     <li class="nav-item">
+                         <a class="nav-link" href="/people/">People</a>
+                     </li>
+                     <li class="nav-item">
+                         <a class="nav-link" href="/org-chart/">Org Chart</a>
+                     </li>
+                     <li class="nav-item">
+                         <a class="nav-link" href="/projects/">Projects</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/project/create/">New Project</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/chat/">AI Assistant</a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/admin/" target="_blank">Admin</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container">
+        <!-- Messages -->
+        {% if messages %}
+            <div class="messages">
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        
+        <!-- Page Title -->
+        {% block page_header %}
+            <div class="row mb-4">
+                <div class="col-md-12">
+                    <h1>{% block page_title %}{% endblock %}</h1>
+                </div>
+            </div>
+        {% endblock %}
+        
+        <!-- Main Content Block -->
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer mt-5">
+        <div class="container">
+            <p>&copy; {% now "Y" %} OrgMatrix - Personnel Management & Project Matching</p>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Extra JavaScript -->
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

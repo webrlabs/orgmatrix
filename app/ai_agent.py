@@ -5,6 +5,7 @@ from datetime import date
 from django.db.models import Q
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, RunContext
+from asgiref.sync import sync_to_async
 
 from app.models import Project, Task, Person, TaskAssignment, Milestone, Deliverable
 
@@ -81,18 +82,22 @@ async def list_projects(ctx: RunContext[OrgMatrixDependencies]) -> List[ProjectI
     """
     List all available projects in the system.
     """
-    projects = Project.objects.all()
-    return [
-        ProjectInfo(
-            id=project.id,
-            title=project.title,
-            description=project.description,
-            progress=project.progress,
-            start_date=project.start_date,
-            end_date=project.end_date
-        )
-        for project in projects
-    ]
+    @sync_to_async
+    def get_projects():
+        projects = Project.objects.all()
+        return [
+            ProjectInfo(
+                id=project.id,
+                title=project.title,
+                description=project.description,
+                progress=project.progress,
+                start_date=project.start_date,
+                end_date=project.end_date
+            )
+            for project in projects
+        ]
+    
+    return await get_projects()
 
 
 @org_matrix_agent.tool
@@ -106,18 +111,22 @@ async def get_project(ctx: RunContext[OrgMatrixDependencies], project_id: int) -
     Returns:
         Project information or None if not found
     """
-    try:
-        project = Project.objects.get(id=project_id)
-        return ProjectInfo(
-            id=project.id,
-            title=project.title,
-            description=project.description,
-            progress=project.progress,
-            start_date=project.start_date,
-            end_date=project.end_date
-        )
-    except Project.DoesNotExist:
-        return None
+    @sync_to_async
+    def get_project_by_id(pid):
+        try:
+            project = Project.objects.get(id=pid)
+            return ProjectInfo(
+                id=project.id,
+                title=project.title,
+                description=project.description,
+                progress=project.progress,
+                start_date=project.start_date,
+                end_date=project.end_date
+            )
+        except Project.DoesNotExist:
+            return None
+    
+    return await get_project_by_id(project_id)
 
 
 @org_matrix_agent.tool
@@ -131,20 +140,24 @@ async def search_projects(ctx: RunContext[OrgMatrixDependencies], query: str) ->
     Returns:
         List of matching projects
     """
-    projects = Project.objects.filter(
-        Q(title__icontains=query) | Q(description__icontains=query)
-    )
-    return [
-        ProjectInfo(
-            id=project.id,
-            title=project.title,
-            description=project.description,
-            progress=project.progress,
-            start_date=project.start_date,
-            end_date=project.end_date
+    @sync_to_async
+    def search_projects_by_query(q):
+        projects = Project.objects.filter(
+            Q(title__icontains=q) | Q(description__icontains=q)
         )
-        for project in projects
-    ]
+        return [
+            ProjectInfo(
+                id=project.id,
+                title=project.title,
+                description=project.description,
+                progress=project.progress,
+                start_date=project.start_date,
+                end_date=project.end_date
+            )
+            for project in projects
+        ]
+    
+    return await search_projects_by_query(query)
 
 
 @org_matrix_agent.tool
@@ -158,25 +171,29 @@ async def list_project_tasks(ctx: RunContext[OrgMatrixDependencies], project_id:
     Returns:
         List of tasks for the project
     """
-    try:
-        project = Project.objects.get(id=project_id)
-        tasks = Task.objects.filter(project=project)
-        return [
-            TaskInfo(
-                id=task.id,
-                title=task.title,
-                description=task.description,
-                status=task.status,
-                project_id=project.id,
-                project_title=project.title,
-                start_date=task.start_date,
-                end_date=task.end_date,
-                assignees=[assignment.person.name for assignment in task.assignments.all()]
-            )
-            for task in tasks
-        ]
-    except Project.DoesNotExist:
-        return []
+    @sync_to_async
+    def get_project_tasks(pid):
+        try:
+            project = Project.objects.get(id=pid)
+            tasks = Task.objects.filter(project=project)
+            return [
+                TaskInfo(
+                    id=task.id,
+                    title=task.title,
+                    description=task.description,
+                    status=task.status,
+                    project_id=project.id,
+                    project_title=project.title,
+                    start_date=task.start_date,
+                    end_date=task.end_date,
+                    assignees=[assignment.person.name for assignment in task.assignments.all()]
+                )
+                for task in tasks
+            ]
+        except Project.DoesNotExist:
+            return []
+    
+    return await get_project_tasks(project_id)
 
 
 @org_matrix_agent.tool
@@ -187,17 +204,21 @@ async def list_people(ctx: RunContext[OrgMatrixDependencies]) -> List[PersonInfo
     Returns:
         List of people
     """
-    people = Person.objects.all()
-    return [
-        PersonInfo(
-            id=person.id,
-            name=person.name,
-            email=person.email,
-            position=person.position,
-            skills=person.skills
-        )
-        for person in people
-    ]
+    @sync_to_async
+    def get_people():
+        people = Person.objects.all()
+        return [
+            PersonInfo(
+                id=person.id,
+                name=person.name,
+                email=person.email,
+                position=person.position,
+                skills=person.skills
+            )
+            for person in people
+        ]
+    
+    return await get_people()
 
 
 @org_matrix_agent.tool
@@ -211,17 +232,21 @@ async def get_person(ctx: RunContext[OrgMatrixDependencies], person_id: int) -> 
     Returns:
         Person information or None if not found
     """
-    try:
-        person = Person.objects.get(id=person_id)
-        return PersonInfo(
-            id=person.id,
-            name=person.name,
-            email=person.email,
-            position=person.position,
-            skills=person.skills
-        )
-    except Person.DoesNotExist:
-        return None
+    @sync_to_async
+    def get_person_by_id(pid):
+        try:
+            person = Person.objects.get(id=pid)
+            return PersonInfo(
+                id=person.id,
+                name=person.name,
+                email=person.email,
+                position=person.position,
+                skills=person.skills
+            )
+        except Person.DoesNotExist:
+            return None
+    
+    return await get_person_by_id(person_id)
 
 
 @org_matrix_agent.tool
@@ -235,19 +260,23 @@ async def search_people(ctx: RunContext[OrgMatrixDependencies], query: str) -> L
     Returns:
         List of matching people
     """
-    people = Person.objects.filter(
-        Q(name__icontains=query) | Q(email__icontains=query) | Q(position__icontains=query)
-    )
-    return [
-        PersonInfo(
-            id=person.id,
-            name=person.name,
-            email=person.email,
-            position=person.position,
-            skills=person.skills
+    @sync_to_async
+    def search_people_by_query(q):
+        people = Person.objects.filter(
+            Q(name__icontains=q) | Q(email__icontains=q) | Q(position__icontains=q)
         )
-        for person in people
-    ]
+        return [
+            PersonInfo(
+                id=person.id,
+                name=person.name,
+                email=person.email,
+                position=person.position,
+                skills=person.skills
+            )
+            for person in people
+        ]
+    
+    return await search_people_by_query(query)
 
 
 @org_matrix_agent.tool
@@ -274,51 +303,55 @@ async def create_task(
     Returns:
         Result of the task creation operation
     """
-    try:
-        project = Project.objects.get(id=project_id)
+    @sync_to_async
+    def create_task_sync(pid, ttl, desc, s_date, e_date, a_ids):
+        try:
+            project = Project.objects.get(id=pid)
+            
+            # Create the task
+            task = Task.objects.create(
+                project=project,
+                title=ttl,
+                description=desc,
+                status='not_started',
+                start_date=s_date,
+                end_date=e_date
+            )
+            
+            # Assign people to the task if provided
+            if a_ids:
+                for person_id in a_ids:
+                    try:
+                        person = Person.objects.get(id=person_id)
+                        TaskAssignment.objects.create(
+                            person=person,
+                            task=task,
+                            hours_allocated=0  # Default allocation
+                        )
+                    except Person.DoesNotExist:
+                        # Skip invalid person IDs
+                        pass
+            
+            return TaskCreationResult(
+                success=True,
+                task_id=task.id,
+                message=f"Task '{ttl}' created successfully for project '{project.title}'."
+            )
         
-        # Create the task
-        task = Task.objects.create(
-            project=project,
-            title=title,
-            description=description,
-            status='not_started',
-            start_date=start_date,
-            end_date=end_date
-        )
-        
-        # Assign people to the task if provided
-        if assignee_ids:
-            for person_id in assignee_ids:
-                try:
-                    person = Person.objects.get(id=person_id)
-                    TaskAssignment.objects.create(
-                        person=person,
-                        task=task,
-                        hours_allocated=0  # Default allocation
-                    )
-                except Person.DoesNotExist:
-                    # Skip invalid person IDs
-                    pass
-        
-        return TaskCreationResult(
-            success=True,
-            task_id=task.id,
-            message=f"Task '{title}' created successfully for project '{project.title}'."
-        )
+        except Project.DoesNotExist:
+            return TaskCreationResult(
+                success=False,
+                task_id=None,
+                message=f"Project with ID {pid} does not exist."
+            )
+        except Exception as e:
+            return TaskCreationResult(
+                success=False,
+                task_id=None,
+                message=f"An error occurred while creating the task: {str(e)}"
+            )
     
-    except Project.DoesNotExist:
-        return TaskCreationResult(
-            success=False,
-            task_id=None,
-            message=f"Project with ID {project_id} does not exist."
-        )
-    except Exception as e:
-        return TaskCreationResult(
-            success=False,
-            task_id=None,
-            message=f"An error occurred while creating the task: {str(e)}"
-        )
+    return await create_task_sync(project_id, title, description, start_date, end_date, assignee_ids)
 
 
 @org_matrix_agent.tool
@@ -345,26 +378,30 @@ async def update_task_status(
             "message": f"Invalid status. Must be one of: {', '.join(valid_statuses)}"
         }
     
-    try:
-        task = Task.objects.get(id=task_id)
-        task.status = status
-        task.save()
+    @sync_to_async
+    def update_status_sync(tid, sts):
+        try:
+            task = Task.objects.get(id=tid)
+            task.status = sts
+            task.save()
+            
+            return {
+                "success": True,
+                "message": f"Task '{task.title}' status updated to '{sts}'."
+            }
         
-        return {
-            "success": True,
-            "message": f"Task '{task.title}' status updated to '{status}'."
-        }
+        except Task.DoesNotExist:
+            return {
+                "success": False,
+                "message": f"Task with ID {tid} does not exist."
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "message": f"An error occurred while updating the task: {str(e)}"
+            }
     
-    except Task.DoesNotExist:
-        return {
-            "success": False,
-            "message": f"Task with ID {task_id} does not exist."
-        }
-    except Exception as e:
-        return {
-            "success": False,
-            "message": f"An error occurred while updating the task: {str(e)}"
-        }
+    return await update_status_sync(task_id, status)
 
 
 @org_matrix_agent.tool
@@ -385,44 +422,48 @@ async def assign_person_to_task(
     Returns:
         Result of the operation
     """
-    try:
-        task = Task.objects.get(id=task_id)
-        person = Person.objects.get(id=person_id)
+    @sync_to_async
+    def assign_person_sync(tid, pid, hours):
+        try:
+            task = Task.objects.get(id=tid)
+            person = Person.objects.get(id=pid)
+            
+            # Check if the assignment already exists
+            assignment, created = TaskAssignment.objects.get_or_create(
+                task=task,
+                person=person,
+                defaults={"hours_allocated": hours}
+            )
+            
+            if not created:
+                assignment.hours_allocated = hours
+                assignment.save()
+                message = f"Updated assignment of {person.name} to task '{task.title}' with {hours} hours."
+            else:
+                message = f"Assigned {person.name} to task '{task.title}' with {hours} hours."
+            
+            return {
+                "success": True,
+                "message": message
+            }
         
-        # Check if the assignment already exists
-        assignment, created = TaskAssignment.objects.get_or_create(
-            task=task,
-            person=person,
-            defaults={"hours_allocated": hours_allocated}
-        )
-        
-        if not created:
-            assignment.hours_allocated = hours_allocated
-            assignment.save()
-            message = f"Updated assignment of {person.name} to task '{task.title}' with {hours_allocated} hours."
-        else:
-            message = f"Assigned {person.name} to task '{task.title}' with {hours_allocated} hours."
-        
-        return {
-            "success": True,
-            "message": message
-        }
+        except Task.DoesNotExist:
+            return {
+                "success": False,
+                "message": f"Task with ID {tid} does not exist."
+            }
+        except Person.DoesNotExist:
+            return {
+                "success": False,
+                "message": f"Person with ID {pid} does not exist."
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "message": f"An error occurred while assigning the person to the task: {str(e)}"
+            }
     
-    except Task.DoesNotExist:
-        return {
-            "success": False,
-            "message": f"Task with ID {task_id} does not exist."
-        }
-    except Person.DoesNotExist:
-        return {
-            "success": False,
-            "message": f"Person with ID {person_id} does not exist."
-        }
-    except Exception as e:
-        return {
-            "success": False,
-            "message": f"An error occurred while assigning the person to the task: {str(e)}"
-        }
+    return await assign_person_sync(task_id, person_id, hours_allocated)
 
 
 # Helper function to run the agent

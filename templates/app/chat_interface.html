@@ -77,11 +77,19 @@
             const message = messageInput.value.trim();
             if (!message) return;
             
+            // Process the message
+            await processUserMessage(message);
+        });
+        
+        // Function to process a user message
+        async function processUserMessage(message) {
             // Add user message to the chat
             addMessageToChat('user', message);
             
-            // Clear input
-            messageInput.value = '';
+            // Clear input if it's the current input value
+            if (messageInput.value === message) {
+                messageInput.value = '';
+            }
             
             // Show loading indicator
             addMessageToChat('system', 'Thinking...', 'loading-message');
@@ -132,8 +140,7 @@
                 
                 addMessageToChat('error', 'An unexpected error occurred. Please try again.');
             }
-        });
-        
+        }
         // Function to add a message to the chat
         function addMessageToChat(type, content, className = '') {
             const messageDiv = document.createElement('div');
@@ -147,6 +154,34 @@
             
             // Scroll to bottom
             chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+        
+        // Check for URL parameters when the page loads
+        function getUrlParameter(name) {
+            name = name.replace(/[\[]/, '\\[').replace(/[\]]/, '\\]');
+            var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
+            var results = regex.exec(location.search);
+            return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+        }
+        
+        // Track if we've processed a URL parameter already
+        let initialMessageProcessed = false;
+        
+        // If there's a message parameter in the URL, process it
+        const initialMessage = getUrlParameter('message');
+        if (initialMessage && !initialMessageProcessed) {
+            // Mark as processed immediately to prevent duplicate processing
+            initialMessageProcessed = true;
+            
+            // Clear the URL parameter immediately to prevent processing on refresh
+            const url = new URL(window.location);
+            url.searchParams.delete('message');
+            window.history.replaceState({}, '', url);
+            
+            // Process the message after a short delay to ensure the page is fully loaded
+            setTimeout(() => {
+                processUserMessage(initialMessage);
+            }, 500);
         }
         
         // Basic message formatting

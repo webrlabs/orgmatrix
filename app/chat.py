@@ -3,13 +3,13 @@ from django.shortcuts import render
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
-from django.contrib.auth.decorators import login_required
+# from django.contrib.auth.decorators import login_required
 import asyncio
 
 from app.ai_agent import run_agent_query
 
 
-@login_required
+# @login_required
 def chat_interface(request):
     """
     Render the chat interface for interacting with the OrgMatrix AI Agent.
@@ -20,7 +20,7 @@ def chat_interface(request):
     return render(request, 'app/chat_interface.html', context)
 
 
-@login_required
+# @login_required
 @csrf_exempt
 @require_POST
 async def process_chat_message(request):

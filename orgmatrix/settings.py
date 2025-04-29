@@ -40,9 +40,15 @@ if is_production:
 else:
     DEBUG = True
 
-ALLOWED_HOSTS = [
-    'orgmatrix-15f827324ad8.herokuapp.com',
-]
+
+if is_production:
+    ALLOWED_HOSTS = [
+        'orgmatrix-15f827324ad8.herokuapp.com',
+    ]
+else:
+    ALLOWED_HOSTS = [
+        '127.0.0.1',
+    ]
 
 # CSRF settings for Heroku domain
 CSRF_TRUSTED_ORIGINS = ['https://orgmatrix-15f827324ad8.herokuapp.com']

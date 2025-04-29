@@ -118,7 +118,7 @@ WSGI_APPLICATION = 'orgmatrix.wsgi.application'
 # Check for Heroku DATABASE_URL
 import dj_database_url
 
-if 'heroku' in os.environ.get('DYNO', ''):
+if is_heroku:
     # Use Heroku's PostgreSQL database
     DATABASES = {
         'default': dj_database_url.config(

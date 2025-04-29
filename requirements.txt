@@ -5,7 +5,7 @@ psycopg2-binary==2.9.10
 # PDF parsing and NLP
 pdfminer.six==20250327
 PyMuPDF==1.25.5
-spacy==3.8.5
+spacy==3.8.2
 
 # Download the English model for spaCy
 # Run this after installing the requirements:

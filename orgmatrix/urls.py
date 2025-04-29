@@ -21,6 +21,7 @@ from django.conf.urls.static import static
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('auth/', include('app.auth_urls')),  # Add auth URLs
     path('', include('app.urls')),
 ]
 

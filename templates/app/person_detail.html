@@ -90,6 +90,9 @@
             </div>
             <div class="card-body">
                 <div class="d-grid gap-2">
+                    <a href="{% url 'employee_dashboard' person.id %}" class="btn btn-success">
+                        View Dashboard
+                    </a>
                     <a href="{% url 'person_update' person.id %}" class="btn btn-primary">
                         Edit Profile
                     </a>

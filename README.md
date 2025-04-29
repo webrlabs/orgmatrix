@@ -60,6 +60,25 @@ The AI agent supports operations like:
    - The homepage provides access to the AI chat interface
    - Navigate to `/chat/` for direct access to the chat interface
 
+## Deployment
+
+OrgMatrix can be easily deployed to various cloud platforms. We've included configuration files for several popular hosting services:
+
+- **Heroku**: Use the included `Procfile` and set appropriate environment variables
+- **Railway**: Use the included `railway.json` for one-click deployment
+- **Render**: Use the included `render.yaml` for automatic setup of web service and database
+- **Docker**: Use the included `Dockerfile` for containerized deployment
+
+For detailed deployment instructions, see the [Deployment Guide](deployment_guide.md) which covers:
+
+- Setting up user authentication
+- Configuring production settings
+- Database migration in production
+- Environment variable configuration
+- Security best practices
+
+The application is configured to use Django's built-in authentication system with custom login and registration templates.
+
 ## Development
 
 To extend the AI capabilities:

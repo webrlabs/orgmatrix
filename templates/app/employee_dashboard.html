@@ -1,0 +1,534 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ person.name }} - Dashboard - OrgMatrix{% endblock %}
+
+{% block extra_css %}
+<style>
+    .task-card {
+        margin-bottom: 1rem;
+        cursor: grab;
+    }
+    .task-card:active {
+        cursor: grabbing;
+    }
+    .hours-progress {
+        height: 20px;
+    }
+    .dashboard-column {
+        min-height: 300px;
+    }
+    .task-container {
+        min-height: 150px;
+        padding: 8px;
+        border-radius: 4px;
+    }
+    .status-header {
+        padding: 0.5rem;
+        margin-bottom: 1rem;
+        text-align: center;
+        color: white;
+        border-radius: 4px;
+    }
+    .not-started-header {
+        background-color: #6c757d;
+    }
+    .in-progress-header {
+        background-color: #007bff;
+    }
+    .completed-header {
+        background-color: #28a745;
+    }
+    .blocked-header {
+        background-color: #dc3545;
+    }
+    .dashboard-stats {
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+        border-radius: 8px;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    }
+    .stats-card {
+        text-align: center;
+        background-color: #f8f9fa;
+        padding: 1rem;
+        border-radius: 6px;
+    }
+    .stats-number {
+        font-size: 2rem;
+        font-weight: bold;
+    }
+    .stats-label {
+        font-size: 0.9rem;
+        color: #6c757d;
+    }
+    .skill-gap {
+        background-color: #ffddb0;
+        color: #856404;
+    }
+    .drag-over {
+        background-color: rgba(0, 123, 255, 0.1);
+        border: 2px dashed #007bff;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Function to handle when a drag starts
+    function drag(event, taskId) {
+        event.dataTransfer.setData("text/plain", taskId);
+        
+        // Add a delay to the dragend event detection to ensure it doesn't fire immediately
+        setTimeout(function() {
+            const containers = document.querySelectorAll('.task-container');
+            containers.forEach(container => {
+                container.addEventListener('dragenter', function(e) {
+                    e.preventDefault();
+                    this.classList.add('drag-over');
+                });
+                
+                container.addEventListener('dragleave', function(e) {
+                    e.preventDefault();
+                    this.classList.remove('drag-over');
+                });
+            });
+        }, 50);
+    }
+    
+    // Function to handle when an element is dropped
+    function drop(event, targetStatus) {
+        event.preventDefault();
+        
+        // Remove drag-over highlighting
+        const containers = document.querySelectorAll('.task-container');
+        containers.forEach(container => {
+            container.classList.remove('drag-over');
+        });
+        
+        // Get the task ID that was being dragged
+        const taskId = event.dataTransfer.getData("text/plain");
+        
+        // Get the source status (where it's coming from)
+        const taskCard = document.getElementById(`task-${taskId}`);
+        const sourceStatus = taskCard.getAttribute('data-current-status');
+        
+        // If dropped in the same column, do nothing
+        if (sourceStatus === targetStatus) {
+            return;
+        }
+        
+        // Update the task's status via AJAX
+        updateTaskStatus(taskId, targetStatus, function(success) {
+            if (success) {
+                // Move the card to the new container
+                const sourceContainer = document.getElementById(sourceStatus);
+                const targetContainer = document.getElementById(targetStatus);
+                
+                // Update the data attribute
+                taskCard.setAttribute('data-current-status', targetStatus);
+                
+                // Append to the new container
+                targetContainer.appendChild(taskCard);
+                
+                // Update the counters and progress bars based on new status
+                updateTaskCardUI(taskCard, targetStatus);
+                
+                // Update the count displays
+                updateColumnCounts();
+            }
+        });
+    }
+    
+    // Function to update column counts
+    function updateColumnCounts() {
+        // Update counts for each status column
+        const statuses = ['not_started', 'in_progress', 'completed', 'blocked'];
+        
+        statuses.forEach(status => {
+            const container = document.getElementById(status);
+            const taskCards = container.querySelectorAll('.task-card');
+            const countElement = container.previousElementSibling.querySelector('strong');
+            
+            // Extract the text and update the count in parentheses
+            const text = countElement.textContent.replace(/\(\d+\)/, `(${taskCards.length})`);
+            countElement.textContent = text;
+        });
+    }
+    
+    // Function to update the task card UI based on its new status
+    function updateTaskCardUI(taskCard, newStatus) {
+        const progressBar = taskCard.querySelector('.progress-bar');
+        
+        if (newStatus === 'completed') {
+            // Set to 100% and green for completed tasks
+            progressBar.style.width = '100%';
+            progressBar.classList.remove('bg-secondary', 'bg-primary', 'bg-danger');
+            progressBar.classList.add('bg-success');
+            progressBar.setAttribute('aria-valuenow', '100');
+            progressBar.textContent = '100%';
+        } else if (newStatus === 'not_started') {
+            // Set to 0% and gray for not started tasks
+            progressBar.style.width = '0%';
+            progressBar.classList.remove('bg-success', 'bg-primary', 'bg-danger');
+            progressBar.classList.add('bg-secondary');
+            progressBar.setAttribute('aria-valuenow', '0');
+            progressBar.textContent = '0%';
+        } else if (newStatus === 'blocked') {
+            // Keep current progress but change to red for blocked tasks
+            progressBar.classList.remove('bg-success', 'bg-primary', 'bg-secondary');
+            progressBar.classList.add('bg-danger');
+        } else if (newStatus === 'in_progress') {
+            // Keep current progress but change to blue for in-progress tasks
+            progressBar.classList.remove('bg-success', 'bg-secondary', 'bg-danger');
+            progressBar.classList.add('bg-primary');
+        }
+    }
+    
+    // Function to make AJAX call to update task status
+    function updateTaskStatus(taskId, newStatus, callback) {
+        fetch(`/api/tasks/${taskId}/update-status/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken(),
+            },
+            body: JSON.stringify({
+                'status': newStatus
+            })
+        })
+        .then(response => {
+            if (response.ok) {
+                return response.json();
+            }
+            throw new Error('Network response was not ok');
+        })
+        .then(data => {
+            console.log('Task status updated:', data);
+            callback(true);
+        })
+        .catch(error => {
+            console.error('Error updating task status:', error);
+            callback(false);
+        });
+    }
+    
+    // Helper function to get CSRF token from cookies
+    function getCsrfToken() {
+        const name = 'csrftoken';
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    // Register dragover event handlers for all containers
+    document.addEventListener('DOMContentLoaded', function() {
+        const containers = document.querySelectorAll('.task-container');
+        containers.forEach(container => {
+            container.addEventListener('dragover', function(e) {
+                e.preventDefault(); // Allow drop
+            });
+        });
+    });
+</script>
+{% endblock %}
+
+{% block page_title %}{{ person.name }}'s Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <span class="text-muted">Position: {{ person.position|default:"Not specified" }}</span>
+            </div>
+            <div>
+                <a href="{% url 'person_detail' person.id %}" class="btn btn-outline-secondary btn-sm me-2">View Profile</a>
+                <a href="{% url 'log_work_hours' person.id %}" class="btn btn-primary btn-sm">Log Work Hours</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dashboard Summary Stats -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-number">{{ total_hours_allocated }}</div>
+            <div class="stats-label">HOURS ALLOCATED</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-number">{{ total_hours_worked|floatformat:1 }}</div>
+            <div class="stats-label">HOURS WORKED</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-number">{{ fte_percentage|floatformat:1 }}%</div>
+            <div class="stats-label">FTE EQUIVALENT</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-number">{{ task_completion_rate|floatformat:0 }}%</div>
+            <div class="stats-label">TASK COMPLETION RATE</div>
+        </div>
+    </div>
+</div>
+
+<!-- Skill Gaps -->
+{% if skill_gaps %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-warning text-dark">
+                <strong>Skill Gaps</strong> <small>(skills needed for current projects/tasks)</small>
+            </div>
+            <div class="card-body">
+                {% for skill in skill_gaps %}
+                    <span class="skill-gap skill-badge">{{ skill }}</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Tasks Board -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h4 class="mb-3">Current Tasks</h4>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Not Started Column -->
+    <div class="col-md-3 dashboard-column">
+        <div class="status-header not-started-header">
+            <strong>Not Started</strong> ({{ tasks_by_status.not_started|length }})
+        </div>
+        
+        <div class="task-container" id="not_started" 
+             ondragover="event.preventDefault();" 
+             ondrop="drop(event, 'not_started')">
+            {% for task_data in tasks_by_status.not_started %}
+                <div class="card task-card" id="task-{{ task_data.task.id }}" 
+                     draggable="true" 
+                     ondragstart="drag(event, {{ task_data.task.id }})" 
+                     data-task-id="{{ task_data.task.id }}"
+                     data-current-status="not_started">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ task_data.task.title }}</h5>
+                        <h6 class="card-subtitle mb-2 text-muted">{{ task_data.project.title }}</h6>
+                        
+                        <div class="d-flex justify-content-between mt-2">
+                            <small>Hours: {{ task_data.hours_allocated }}</small>
+                        </div>
+                        
+                        <div class="progress hours-progress mt-2">
+                            <div class="progress-bar bg-secondary" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
+                        </div>
+                        
+                        <div class="mt-3">
+                            <a href="{% url 'task_detail' task_data.task.id %}" class="btn btn-sm btn-outline-secondary">Details</a>
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="text-center py-4 text-muted">
+                    <em>No tasks in this category</em>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- In Progress Column -->
+    <div class="col-md-3 dashboard-column">
+        <div class="status-header in-progress-header">
+            <strong>In Progress</strong> ({{ tasks_by_status.in_progress|length }})
+        </div>
+        
+        <div class="task-container" id="in_progress" 
+             ondragover="event.preventDefault();" 
+             ondrop="drop(event, 'in_progress')">
+            {% for task_data in tasks_by_status.in_progress %}
+                <div class="card task-card" id="task-{{ task_data.task.id }}" 
+                     draggable="true" 
+                     ondragstart="drag(event, {{ task_data.task.id }})" 
+                     data-task-id="{{ task_data.task.id }}"
+                     data-current-status="in_progress">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ task_data.task.title }}</h5>
+                        <h6 class="card-subtitle mb-2 text-muted">{{ task_data.project.title }}</h6>
+                        
+                        <div class="d-flex justify-content-between mt-2">
+                            <small>Hours: {{ task_data.hours_worked|floatformat:1 }} / {{ task_data.hours_allocated }}</small>
+                        </div>
+                        
+                        {% with percentage=task_data.hours_worked|floatformat:0|default:0 %}
+                        <div class="progress hours-progress mt-2">
+                            <div class="progress-bar bg-primary" role="progressbar" 
+                                 style="width: {% widthratio task_data.hours_worked task_data.hours_allocated 100 %}%;" 
+                                 aria-valuenow="{{ percentage }}" 
+                                 aria-valuemin="0" 
+                                 aria-valuemax="100">
+                                {% widthratio task_data.hours_worked task_data.hours_allocated 100 %}%
+                            </div>
+                        </div>
+                        {% endwith %}
+                        
+                        <div class="mt-3">
+                            <a href="{% url 'task_detail' task_data.task.id %}" class="btn btn-sm btn-outline-secondary">Details</a>
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="text-center py-4 text-muted">
+                    <em>No tasks in this category</em>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Completed Column -->
+    <div class="col-md-3 dashboard-column">
+        <div class="status-header completed-header">
+            <strong>Completed</strong> ({{ tasks_by_status.completed|length }})
+        </div>
+        
+        <div class="task-container" id="completed" 
+             ondragover="event.preventDefault();" 
+             ondrop="drop(event, 'completed')">
+            {% for task_data in tasks_by_status.completed %}
+                <div class="card task-card" id="task-{{ task_data.task.id }}" 
+                     draggable="true" 
+                     ondragstart="drag(event, {{ task_data.task.id }})" 
+                     data-task-id="{{ task_data.task.id }}"
+                     data-current-status="completed">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ task_data.task.title }}</h5>
+                        <h6 class="card-subtitle mb-2 text-muted">{{ task_data.project.title }}</h6>
+                        
+                        <div class="d-flex justify-content-between mt-2">
+                            <small>Hours: {{ task_data.hours_worked|floatformat:1 }} / {{ task_data.hours_allocated }}</small>
+                        </div>
+                        
+                        <div class="progress hours-progress mt-2">
+                            <div class="progress-bar bg-success" role="progressbar" style="width: 100%;" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100">100%</div>
+                        </div>
+                        
+                        <div class="mt-3">
+                            <a href="{% url 'task_detail' task_data.task.id %}" class="btn btn-sm btn-outline-secondary">Details</a>
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="text-center py-4 text-muted">
+                    <em>No tasks in this category</em>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Blocked Column -->
+    <div class="col-md-3 dashboard-column">
+        <div class="status-header blocked-header">
+            <strong>Blocked</strong> ({{ tasks_by_status.blocked|length }})
+        </div>
+        
+        <div class="task-container" id="blocked" 
+             ondragover="event.preventDefault();" 
+             ondrop="drop(event, 'blocked')">
+            {% for task_data in tasks_by_status.blocked %}
+                <div class="card task-card" id="task-{{ task_data.task.id }}" 
+                     draggable="true" 
+                     ondragstart="drag(event, {{ task_data.task.id }})" 
+                     data-task-id="{{ task_data.task.id }}"
+                     data-current-status="blocked">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ task_data.task.title }}</h5>
+                        <h6 class="card-subtitle mb-2 text-muted">{{ task_data.project.title }}</h6>
+                        
+                        <div class="d-flex justify-content-between mt-2">
+                            <small>Hours: {{ task_data.hours_worked|floatformat:1 }} / {{ task_data.hours_allocated }}</small>
+                        </div>
+                        
+                        {% with percentage=task_data.hours_worked|floatformat:0|default:0 %}
+                        <div class="progress hours-progress mt-2">
+                            <div class="progress-bar bg-danger" role="progressbar" 
+                                 style="width: {% widthratio task_data.hours_worked task_data.hours_allocated 100 %}%;" 
+                                 aria-valuenow="{{ percentage }}" 
+                                 aria-valuemin="0" 
+                                 aria-valuemax="100">
+                                {% widthratio task_data.hours_worked task_data.hours_allocated 100 %}%
+                            </div>
+                        </div>
+                        {% endwith %}
+                        
+                        <div class="mt-3">
+                            <a href="{% url 'task_detail' task_data.task.id %}" class="btn btn-sm btn-outline-secondary">Details</a>
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="text-center py-4 text-muted">
+                    <em>No tasks in this category</em>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Previous Projects -->
+{% if previous_projects %}
+<div class="row mt-5">
+    <div class="col-md-12">
+        <h4 class="mb-3">Previous Projects</h4>
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Project</th>
+                                <th>Description</th>
+                                <th>Timeline</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for project in previous_projects %}
+                                <tr>
+                                    <td>{{ project.title }}</td>
+                                    <td>{{ project.description|truncatechars:100 }}</td>
+                                    <td>
+                                        {% if project.start_date and project.end_date %}
+                                            {{ project.start_date|date:"M j, Y" }} - {{ project.end_date|date:"M j, Y" }}
+                                        {% else %}
+                                            <em>No dates specified</em>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'project_detail' project.id %}" class="btn btn-sm btn-outline-primary">View</a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -77,8 +77,16 @@ This application assists government R&D organizations in identifying and assigni
     - Provide estimated hours
   - Budget (optional)
   - Task dependencies (optional)
-  - Subcontractors (optional)
+  - Subcontracts (optional)
+    - Title
+    - Description
+    - Start and end dates
+    - Required skills
+    - Status (Not started, In progress, Completed, Blocked)
+    - Statement of Work (SOW)
+    - Budget
 - Projects are stored in a structured format (JSON and database).
+- Projects are versioned to track changes over time.
 
 ### 3.4 Gantt Chart
 - Visual representation of project timelines and task dependencies.
@@ -110,14 +118,89 @@ This application assists government R&D organizations in identifying and assigni
   - Match score
   - Link to full profile
 
-### 3.7 Admin Features
+### 3.7 Personal Dashboard
+- Custom dashboard for each user, shows:
+  - Current projects and tasks
+    - Four columns for Not started, In progress, Completed, Blocked, tasks with:
+      - Project name
+      - Task name
+      - Hours allotted
+      - Percentage of hours worked
+  - Total hours worked vs. hours allotted, with FTE (Full-Time Equivalent) calculation
+  - Skill gaps (skills needed for current projects but not in profile)
+  - Previous projects and tasks
+  - Performance metrics (e.g., task completion rate, hours worked)
+
+### 3.8 Staffing Dashboard
+- Organizational view for managers to see:
+  - Staffing levels (FTE) per project
+  - Skill gaps across the organization
+    - Hiring needs based on project requirements
+    - Skill shortages
+    - Skill surpluses
+    - Upskilling opportunities
+
+### 3.9 Knowledge Management
+- Users can upload documents (e.g., reports, presentations) related to projects.
+- Documents are tagged with project and task names for easy retrieval.
+- Documents are stored in a structured format (JSON and database).
+- Search functionality to find documents by:
+  - Project name
+  - Task name
+  - Milestone name (optional)
+  - Keywords in the document title or content
+  - Tags
+  - Date uploaded
+  - Uploader name
+  - Document type (report, presentation, etc.)
+  - Document status (draft, final, etc.)
+  - Approval status (approved, pending, rejected)
+- Document approval workflow:
+  - User submits document for approval
+  - Admin receives notification of pending document
+  - Admin reviews and approves/rejects document
+  - User receives notification of approval/rejection
+  - If rejected, user can edit and resubmit document
+  - If approved, document is marked as final and stored in the system
+- Internally create a knowledge graph connecting:
+  - Employees → Skills → Past Projects → Publications
+  - Allow dynamic search: "Who has experience with 'reacting flow modeling' and 'OpenFOAM'?"
+  - Visualize the connections between people and projects.
+  - Helps in faster staffing, proposal teaming, and cross-project collaboration.
+  - Graph visualization tool to show connections between employees, skills, and projects.
+
+### 3.10 Time Sheet Management
+- Users can log hours worked on tasks.
+- Admins can approve or reject timesheets.
+- Timesheet includes:
+  - Task name
+  - Hours worked
+  - Date worked
+  - Comments (optional)
+- Users can view their own timesheets.
+- Admins can view all timesheets.
+- Timesheet approval workflow:
+  - User submits timesheet for approval
+  - Admin receives notification of pending timesheet
+  - Admin reviews and approves/rejects timesheet
+  - User receives notification of approval/rejection
+  - If rejected, user can edit and resubmit timesheet
+  - If approved, hours are added to the project budget and user profile
+- Timesheet history is maintained for auditing purposes.
+- Leave requests can be submitted through the timesheet interface.
+- Leave requests include:
+  - Type of leave (sick, vacation, etc.)
+  - Start and end dates
+  - Comments (optional)
+
+### 3.11 Admin Features
 - Admin dashboard for full CRUD (Create, Read, Update, Delete) on:
   - Users
   - Profiles
   - Projects
 - Can review, edit, or delete uploaded data.
 
-### 3.8 Authentication & Authorization
+### 3.12 Authentication & Authorization
 - Email/password login.
 - Role-based access control:
   - Admin, Project Manager, and User roles

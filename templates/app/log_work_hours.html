@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block title %}Log Work Hours - {{ person.name }} - OrgMatrix{% endblock %}
+
+{% block page_title %}Log Work Hours for {{ person.name }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Record Hours Worked</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.task_assignment.id_for_label }}" class="form-label">Task:</label>
+                        {{ form.task_assignment }}
+                        {% if form.task_assignment.errors %}
+                            <div class="text-danger">
+                                {{ form.task_assignment.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.date.id_for_label }}" class="form-label">Date:</label>
+                        {{ form.date }}
+                        {% if form.date.errors %}
+                            <div class="text-danger">
+                                {{ form.date.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.hours_worked.id_for_label }}" class="form-label">Hours Worked:</label>
+                        {{ form.hours_worked }}
+                        {% if form.hours_worked.errors %}
+                            <div class="text-danger">
+                                {{ form.hours_worked.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.notes.id_for_label }}" class="form-label">Notes:</label>
+                        {{ form.notes }}
+                        {% if form.notes.errors %}
+                            <div class="text-danger">
+                                {{ form.notes.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">Log Hours</button>
+                        <a href="{% url 'employee_dashboard' person.id %}" class="btn btn-outline-secondary">Back to Dashboard</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

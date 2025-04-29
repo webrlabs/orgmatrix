@@ -1,5 +1,5 @@
 from django import forms
-from .models import Person, Project, Task, Milestone, Deliverable, TaskAssignment
+from .models import Person, Project, Task, Milestone, Deliverable, TaskAssignment, WorkLog
 
 class ResumeUploadForm(forms.Form):
     """Form for uploading resume files"""
@@ -255,27 +255,24 @@ class PersonEditForm(forms.ModelForm):
             'education': forms.Textarea(attrs={'rows': 4}),
             'experience': forms.Textarea(attrs={'rows': 6}),
         }
+
+class WorkLogForm(forms.ModelForm):
+    """Form for logging hours worked on a task"""
+    class Meta:
+        model = WorkLog
+        fields = ['task_assignment', 'date', 'hours_worked', 'notes']
+        widgets = {
+            'date': forms.DateInput(attrs={'type': 'date'}),
+            'notes': forms.Textarea(attrs={'rows': 3}),
+        }
     
     def __init__(self, *args, **kwargs):
+        person = kwargs.pop('person', None)
         super().__init__(*args, **kwargs)
-        if self.instance.pk:
-            # Exclude the current person from the supervisor choices
-            self.fields['supervisor'].queryset = Person.objects.exclude(pk=self.instance.pk)
-            if self.instance.skills:
-                # Convert list to comma-separated string for editing
-                self.initial['skills'] = ', '.join(self.instance.skills)
-            
-    def clean_skills(self):
-        skills_text = self.cleaned_data.get('skills', '')
-        if skills_text:
-            # Convert comma-separated string to list
-            skills = [s.strip() for s in skills_text.split(',') if s.strip()]
-            return skills
-        return []
         
-    def save(self, commit=True):
-        person = super().save(commit=False)
-        person.skills = self.cleaned_data.get('skills', [])
-        if commit:
-            person.save()
-        return person
+        # If person is provided, limit task assignments to that person
+        if person:
+            self.fields['task_assignment'].queryset = TaskAssignment.objects.filter(
+                person=person
+            ).select_related('task', 'task__project')
+            self.fields['task_assignment'].label_from_instance = lambda obj: f"{obj.task.project.title} - {obj.task.title}"

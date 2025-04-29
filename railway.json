@@ -1,0 +1,18 @@
+{
+  "$schema": "https://railway.app/railway.schema.json",
+  "build": {
+    "builder": "NIXPACKS",
+    "buildCommand": "python -m spacy download en_core_web_sm && python manage.py collectstatic --noinput"
+  },
+  "deploy": {
+    "startCommand": "gunicorn orgmatrix.wsgi:application",
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 10
+  },
+  "variables": {
+    "DJANGO_ENVIRONMENT": "production",
+    "SECRET_KEY": {"generator": "secret"},
+    "ALLOWED_HOSTS": ".railway.app",
+    "DEBUG": "False"
+  }
+}

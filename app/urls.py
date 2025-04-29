@@ -3,17 +3,8 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.shortcuts import render
 
-from app.views import (
-    home, upload_resume, PersonListView, PersonDetailView, 
-    PersonUpdateView, PersonDeleteView, ProjectListView, 
-    ProjectCreateView, ProjectDetailView, ProjectUpdateView,
-    compute_match_score, compute_matches_for_project, compute_matches_for_task,
-    compute_all_matches, org_chart_view, project_gantt_view, project_gantt_data,
-
-    TaskCreateView, TaskUpdateView, TaskDetailView, TaskDeleteView,
-    MilestoneCreateView, MilestoneUpdateView, MilestoneDeleteView,
-    DeliverableCreateView, DeliverableUpdateView, DeliverableDeleteView,
-)
+# Import all views from the views package
+from app.views import *
 
 from .chat import chat_interface, process_chat_message
 
@@ -53,6 +44,13 @@ urlpatterns = [
     # AI Assistant Chat Interface
     path('chat/', chat_interface, name='chat_interface'),
     path('chat/process/', process_chat_message, name='process_chat_message'),
+    
+    # Employee Dashboard
+    path('employee-dashboard/<int:pk>/', employee_dashboard, name='employee_dashboard'),
+    path('employee-dashboard/<int:pk>/log-work/', log_work_hours, name='log_work_hours'),
+    
+    # API Endpoints
+    path('api/tasks/<int:task_id>/update-status/', update_task_status, name='update_task_status'),
 ]
 
 # Add media url patterns in development

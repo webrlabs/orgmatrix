@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Person, Project, Match, Task, Milestone, Deliverable, TaskAssignment
+from .models import Person, Project, Match, Task, Milestone, Deliverable, TaskAssignment, TaskDependency, TaskMatch, WorkLog
 
 @admin.register(Person)
 class PersonAdmin(admin.ModelAdmin):
@@ -55,3 +55,33 @@ class TaskAssignmentAdmin(admin.ModelAdmin):
     list_filter = ('created_at', 'task__project')
     search_fields = ('task__title', 'person__name')
     readonly_fields = ('created_at', 'updated_at')
+
+@admin.register(TaskDependency)
+class TaskDependencyAdmin(admin.ModelAdmin):
+    list_display = ('task', 'depends_on', 'created_at')
+    list_filter = ('created_at', 'task__project')
+    search_fields = ('task__title', 'depends_on__title')
+    readonly_fields = ('created_at',)
+
+@admin.register(TaskMatch)
+class TaskMatchAdmin(admin.ModelAdmin):
+    list_display = ('person', 'task', 'score', 'created_at')
+    list_filter = ('created_at', 'score')
+    search_fields = ('person__name', 'task__title')
+    readonly_fields = ('created_at',)
+
+@admin.register(WorkLog)
+class WorkLogAdmin(admin.ModelAdmin):
+    list_display = ('task_assignment', 'get_person', 'get_task', 'date', 'hours_worked', 'created_at')
+    list_filter = ('date', 'task_assignment__task__status', 'task_assignment__task__project')
+    search_fields = ('task_assignment__person__name', 'task_assignment__task__title', 'notes')
+    readonly_fields = ('created_at', 'updated_at')
+    
+    def get_person(self, obj):
+        return obj.task_assignment.person.name
+    
+    def get_task(self, obj):
+        return obj.task_assignment.task.title
+    
+    get_person.short_description = 'Person'
+    get_task.short_description = 'Task'

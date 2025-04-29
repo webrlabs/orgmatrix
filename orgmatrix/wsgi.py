@@ -11,6 +11,10 @@ import os
 
 from django.core.wsgi import get_wsgi_application
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'orgmatrix.settings')
+# Use production settings if DJANGO_ENVIRONMENT is set to 'production'
+if os.environ.get('DJANGO_ENVIRONMENT') == 'production':
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'orgmatrix.production_settings')
+else:
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'orgmatrix.settings')
 
 application = get_wsgi_application()

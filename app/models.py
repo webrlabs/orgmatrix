@@ -219,3 +219,18 @@ class TaskMatch(models.Model):
 
     def __str__(self):
         return f"{self.person.name} - {self.task.title} ({self.score:.2f})"
+
+class WorkLog(models.Model):
+    """Model for tracking actual hours worked on tasks"""
+    task_assignment = models.ForeignKey(TaskAssignment, on_delete=models.CASCADE, related_name='work_logs')
+    date = models.DateField()
+    hours_worked = models.DecimalField(max_digits=5, decimal_places=2)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-date']
+
+    def __str__(self):
+        return f"{self.task_assignment.person.name} - {self.task_assignment.task.title} - {self.date} ({self.hours_worked} hrs)"

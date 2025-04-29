@@ -24,3 +24,6 @@ pydantic-ai==0.1.5  # For AI agent integration
 
 # For development
 django-debug-toolbar==4.3.0
+
+# other
+setuptools==80.0.0

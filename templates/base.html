@@ -59,29 +59,22 @@
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'home' %}">Home</a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/upload-resume/">Upload Resume</a>
-                    </li>
-                     <li class="nav-item">
-                         <a class="nav-link" href="/people/">People</a>
-                     </li>
-                     <li class="nav-item">
-                         <a class="nav-link" href="/org-chart/">Org Chart</a>
-                     </li>
-                     <li class="nav-item">
-                         <a class="nav-link" href="/projects/">Projects</a>
-                    </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Dashboards
+                            People
                         </a>
                         <ul class="dropdown-menu">
                             {% if user.is_authenticated %}
                                 <li><a class="dropdown-item" href="#">My Dashboard</a></li>
                             {% endif %}
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{% url 'person_list' %}">All Personnel</a></li>
+                            <li><a class="dropdown-item" href="/people/">All Personnel</a></li>
+                            <li><a class="dropdown-item" href="/upload-resume/">Upload Resume</a></li>
+                            <li><a class="dropdown-item" href="/org-chart/">Org Chart</a></li>
                         </ul>
+                    </li>
+                    <li class="nav-item">
+                         <a class="nav-link" href="/projects/">Projects</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="/project/create/">New Project</a>

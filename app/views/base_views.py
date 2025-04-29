@@ -17,10 +17,17 @@ from ..llm_resume_parser import create_person_from_resume_llm
 
 def home(request):
     """Home page view"""
-    return render(request, 'app/home.html', {
-        'total_people': Person.objects.count(),
-        'total_projects': Person.objects.count(),
-    })
+    # Check if tables exist before trying to count
+    context = {}
+    try:
+        context['total_people'] = Person.objects.count()
+        context['total_projects'] = Person.objects.count()
+    except Exception as e:
+        # In case of database errors (missing tables, etc.)
+        context['setup_message'] = "Database is being set up. Please try again in a few moments."
+        context['error'] = str(e)
+    
+    return render(request, 'app/home.html', context)
 
 def upload_resume(request):
     """View for uploading and parsing resumes"""

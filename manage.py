@@ -4,7 +4,13 @@ import os
 import sys
 import django
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'orgmatrix.settings')
+# Use production settings if DJANGO_ENVIRONMENT is set to 'production'
+# or if DATABASE_URL is set (which happens automatically on Heroku)
+if os.environ.get('DJANGO_ENVIRONMENT') == 'production' or os.environ.get('DATABASE_URL'):
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'orgmatrix.production_settings')
+else:
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'orgmatrix.settings')
+
 django.setup()
 
 def main():

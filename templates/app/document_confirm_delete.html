@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Document - OrgMatrix{% endblock %}
+
+{% block page_title %}Delete Document{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0">Confirm Deletion</h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-warning">
+                    <h5>Warning!</h5>
+                    <p>You are about to permanently delete the document "<strong>{{ object.title }}</strong>".</p>
+                    <p>This action cannot be undone. Are you sure you want to proceed?</p>
+                </div>
+                
+                <div class="mb-4">
+                    <h6>Document Details</h6>
+                    <dl class="row">
+                        <dt class="col-sm-3">Title</dt>
+                        <dd class="col-sm-9">{{ object.title }}</dd>
+                        
+                        <dt class="col-sm-3">Type</dt>
+                        <dd class="col-sm-9">{{ object.get_document_type_display }}</dd>
+                        
+                        <dt class="col-sm-3">Status</dt>
+                        <dd class="col-sm-9">{{ object.get_status_display }}</dd>
+                        
+                        <dt class="col-sm-3">Uploader</dt>
+                        <dd class="col-sm-9">{{ object.uploader.name }}</dd>
+                        
+                        <dt class="col-sm-3">Created</dt>
+                        <dd class="col-sm-9">{{ object.created_at|date:"F j, Y" }}</dd>
+                        
+                        {% if object.project %}
+                            <dt class="col-sm-3">Project</dt>
+                            <dd class="col-sm-9">{{ object.project.title }}</dd>
+                        {% endif %}
+                    </dl>
+                </div>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-end">
+                        <a href="{% url 'document_detail' object.id %}" class="btn btn-outline-secondary me-2">Cancel</a>
+                        <button type="submit" class="btn btn-danger">Delete Document</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

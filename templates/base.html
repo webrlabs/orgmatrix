@@ -73,15 +73,38 @@
                             <li><a class="dropdown-item" href="/org-chart/">Org Chart</a></li>
                         </ul>
                     </li>
-                    <li class="nav-item">
-                         <a class="nav-link" href="/projects/">Projects</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/project/create/">New Project</a>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            Projects
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/projects/">All Projects</a></li>
+                            <li><a class="dropdown-item" href="/project/create/">Create Project</a></li>
+                            <li><a class="dropdown-item" href="/project/compute-matches/">Compute Matches</a></li>
+                            <!-- <li><hr class="dropdown-divider"></li> -->
+                            <!-- <li><a class="dropdown-item" href="/project/archived/">Archived Projects</a></li> -->
+                        </ul>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            Knowledge
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/documents/">Document Library</a></li>
+                            <li><a class="dropdown-item" href="/document/create/">Upload Document</a></li>
+                            <li><a class="dropdown-item" href="/document/tag/create/">Create Tag</a></li>
+                        </ul>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="/chat/">AI Assistant</a>
                     </li>
+                    <!-- <li class="nav-item">
+                        <form id="quick-chat-form">
+                            <div class="input-group">
+                                <input type="text" id="quick-message-input" class="form-control" placeholder="Type your question here..." required>
+                                <button type="submit" class="btn btn-primary">Send</button>
+                            </div>
+                        </form>
+                    </li> -->
                 </ul>
                 <ul class="navbar-nav ms-auto">
                     <li class="nav-item">

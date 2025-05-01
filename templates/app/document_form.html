@@ -1,0 +1,409 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - OrgMatrix{% endblock %}
+
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-section {
+        margin-bottom: 2rem;
+    }
+    
+    .tag-checkbox-list {
+        max-height: 200px;
+        overflow-y: auto;
+        border: 1px solid #dee2e6;
+        border-radius: 0.25rem;
+        padding: 0.5rem;
+        margin-top: 0.5rem;
+    }
+    
+    .add-tag-link {
+        display: inline-block;
+        margin-top: 0.5rem;
+    }
+    
+    .required-label:after {
+        content: " *";
+        color: #dc3545;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Show/hide related fields based on project selection
+        const projectField = document.getElementById('id_project');
+        
+        if (projectField) {
+            // Initial setup
+            updateFieldsVisibility();
+            
+            // Add change event listener
+            projectField.addEventListener('change', updateFieldsVisibility);
+        }
+        
+        function updateFieldsVisibility() {
+            const selectedProjectId = projectField.value;
+            
+            // Task field
+            const taskFieldDiv = document.getElementById('div_id_task');
+            if (taskFieldDiv) {
+                // If project is selected, show the task field; otherwise hide it
+                if (selectedProjectId) {
+                    taskFieldDiv.style.display = 'block';
+                    // If using a Django form, you'd need an AJAX call here to fetch tasks for the selected project
+                    // For now, we'll just enable all task options
+                } else {
+                    taskFieldDiv.style.display = 'none';
+                }
+            }
+            
+            // Milestone field
+            const milestoneFieldDiv = document.getElementById('div_id_milestone');
+            if (milestoneFieldDiv) {
+                // If project is selected, show the milestone field; otherwise hide it
+                if (selectedProjectId) {
+                    milestoneFieldDiv.style.display = 'block';
+                    // If using a Django form, you'd need an AJAX call here to fetch milestones for the selected project
+                    // For now, we'll just enable all milestone options
+                } else {
+                    milestoneFieldDiv.style.display = 'none';
+                }
+            }
+        }
+        
+        // Type-specific validation and handling
+        const fileInput = document.getElementById('id_file');
+        const documentTypeField = document.getElementById('id_document_type');
+        
+        if (fileInput && documentTypeField) {
+            documentTypeField.addEventListener('change', function() {
+                updateFileValidation();
+            });
+            
+            fileInput.addEventListener('change', function() {
+                validateFile();
+            });
+            
+            function updateFileValidation() {
+                // Reset any error messages
+                const errorDiv = document.getElementById('file-error');
+                if (errorDiv) {
+                    errorDiv.remove();
+                }
+                
+                // Set accept attribute based on document type
+                const documentType = documentTypeField.value;
+                switch (documentType) {
+                    case 'report':
+                    case 'publication':
+                        fileInput.setAttribute('accept', '.pdf,.doc,.docx');
+                        break;
+                    case 'presentation':
+                        fileInput.setAttribute('accept', '.pdf,.ppt,.pptx');
+                        break;
+                    case 'specification':
+                    case 'contract':
+                        fileInput.setAttribute('accept', '.pdf,.doc,.docx,.txt');
+                        break;
+                    default:
+                        fileInput.setAttribute('accept', '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt');
+                }
+            }
+            
+            function validateFile() {
+                // Remove any existing error message
+                const existingError = document.getElementById('file-error');
+                if (existingError) {
+                    existingError.remove();
+                }
+                
+                if (fileInput.files.length > 0) {
+                    const file = fileInput.files[0];
+                    const fileName = file.name.toLowerCase();
+                    const fileSize = file.size; // in bytes
+                    const maxSize = 10 * 1024 * 1024; // 10MB
+                    
+                    // Check file size
+                    if (fileSize > maxSize) {
+                        const errorDiv = document.createElement('div');
+                        errorDiv.id = 'file-error';
+                        errorDiv.className = 'alert alert-danger mt-2';
+                        errorDiv.textContent = 'File size exceeds 10MB limit';
+                        fileInput.parentNode.appendChild(errorDiv);
+                        fileInput.value = ''; // Clear the input
+                        return;
+                    }
+                    
+                    // Check file extension based on document type
+                    const ext = fileName.substring(fileName.lastIndexOf('.'));
+                    const documentType = documentTypeField.value;
+                    let validExtensions = [];
+                    
+                    switch (documentType) {
+                        case 'report':
+                        case 'publication':
+                            validExtensions = ['.pdf', '.doc', '.docx'];
+                            break;
+                        case 'presentation':
+                            validExtensions = ['.pdf', '.ppt', '.pptx'];
+                            break;
+                        case 'specification':
+                        case 'contract':
+                            validExtensions = ['.pdf', '.doc', '.docx', '.txt'];
+                            break;
+                        default:
+                            validExtensions = ['.pdf', '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.txt'];
+                    }
+                    
+                    if (!validExtensions.includes(ext)) {
+                        const errorDiv = document.createElement('div');
+                        errorDiv.id = 'file-error';
+                        errorDiv.className = 'alert alert-danger mt-2';
+                        errorDiv.textContent = `Invalid file type. Allowed types: ${validExtensions.join(', ')}`;
+                        fileInput.parentNode.appendChild(errorDiv);
+                        fileInput.value = ''; // Clear the input
+                    }
+                }
+            }
+            
+            // Initial call to set up file validation
+            updateFileValidation();
+        }
+    });
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="documentForm">
+                    {% csrf_token %}
+                    
+                    <!-- Form errors -->
+                    {% if form.errors %}
+                        <div class="alert alert-danger">
+                            <h5>Please correct the following errors:</h5>
+                            <ul>
+                                {% for field in form %}
+                                    {% for error in field.errors %}
+                                        <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                                    {% endfor %}
+                                {% endfor %}
+                                {% for error in form.non_field_errors %}
+                                    <li>{{ error }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                    
+                    <!-- Initial File Upload Section -->
+                    <div class="form-section">
+                        <h5>Upload Document</h5>
+                        <hr>
+                        
+                        <div class="alert alert-info mb-4">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Upload a document and click "Parse Document" to extract information automatically,
+                            or fill in the form fields manually.
+                        </div>
+                        
+                        <div class="row align-items-end">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="{{ form.title.id_for_label }}" class="form-label required-label">Title</label>
+                                    {{ form.title }}
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="{{ form.file.id_for_label }}" class="form-label required-label">File</label>
+                                    {{ form.file }}
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <button type="submit" name="parse_document" class="btn btn-primary w-100">
+                                        <i class="fas fa-magic me-2"></i> Parse Document
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Hidden use_llm field -->
+                        <div style="display: none;">
+                            {{ form.use_llm }}
+                        </div>
+                    </div>
+                    
+                    <!-- Project Association -->
+                    <div class="form-section">
+                        <h5>Project Association</h5>
+                        <hr>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.project.id_for_label }}" class="form-label">Project</label>
+                            {{ form.project }}
+                            {% if form.project.help_text %}
+                                <div class="form-text">{{ form.project.help_text }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3" id="div_id_task" style="display: {% if form.initial.project %}block{% else %}none{% endif %};">
+                                    <label for="{{ form.task.id_for_label }}" class="form-label">Task</label>
+                                    {{ form.task }}
+                                    {% if form.task.help_text %}
+                                        <div class="form-text">{{ form.task.help_text }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <div class="mb-3" id="div_id_milestone" style="display: {% if form.initial.project %}block{% else %}none{% endif %};">
+                                    <label for="{{ form.milestone.id_for_label }}" class="form-label">Milestone</label>
+                                    {{ form.milestone }}
+                                    {% if form.milestone.help_text %}
+                                        <div class="form-text">{{ form.milestone.help_text }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Document Metadata -->
+                    <div class="form-section">
+                        <h5>Document Metadata</h5>
+                        <hr>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="{{ form.authors.id_for_label }}" class="form-label">Authors</label>
+                                    {{ form.authors }}
+                                    {% if form.authors.help_text %}
+                                        <div class="form-text">{{ form.authors.help_text }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="{{ form.publication_date.id_for_label }}" class="form-label">Publication Date</label>
+                                    {{ form.publication_date }}
+                                    {% if form.publication_date.help_text %}
+                                        <div class="form-text">{{ form.publication_date.help_text }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="{{ form.publication_venue.id_for_label }}" class="form-label">Publication Venue</label>
+                                    {{ form.publication_venue }}
+                                    {% if form.publication_venue.help_text %}
+                                        <div class="form-text">{{ form.publication_venue.help_text }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="{{ form.doi.id_for_label }}" class="form-label">DOI</label>
+                                    {{ form.doi }}
+                                    {% if form.doi.help_text %}
+                                        <div class="form-text">{{ form.doi.help_text }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.url.id_for_label }}" class="form-label">URL</label>
+                            {{ form.url }}
+                            {% if form.url.help_text %}
+                                <div class="form-text">{{ form.url.help_text }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Content Information -->
+                    <div class="form-section">
+                        <h5>Content Information</h5>
+                        <hr>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.abstract.id_for_label }}" class="form-label">Abstract</label>
+                            {{ form.abstract }}
+                            {% if form.abstract.help_text %}
+                                <div class="form-text">{{ form.abstract.help_text }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.summary.id_for_label }}" class="form-label">Summary</label>
+                            {{ form.summary }}
+                            {% if form.summary.help_text %}
+                                <div class="form-text">{{ form.summary.help_text }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.key_points.id_for_label }}" class="form-label">Key Points</label>
+                            {{ form.key_points }}
+                            {% if form.key_points.help_text %}
+                                <div class="form-text">{{ form.key_points.help_text }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.takeaways.id_for_label }}" class="form-label">Takeaways</label>
+                            {{ form.takeaways }}
+                            {% if form.takeaways.help_text %}
+                                <div class="form-text">{{ form.takeaways.help_text }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Tags and Keywords -->
+                    <div class="form-section">
+                        <h5>Tags and Keywords</h5>
+                        <hr>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.tags.id_for_label }}" class="form-label">Tags</label>
+                            <div class="tag-checkbox-list">
+                                {{ form.tags }}
+                            </div>
+                            <a href="{% url 'document_tag_create' %}?next={{ request.path }}" class="add-tag-link">Add New Tag</a>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.keywords.id_for_label }}" class="form-label">Keywords</label>
+                            {{ form.keywords }}
+                            {% if form.keywords.help_text %}
+                                <div class="form-text">{{ form.keywords.help_text }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-flex justify-content-end">
+                        <a href="{% if request.GET.next %}{{ request.GET.next }}{% else %}{% url 'document_list' %}{% endif %}" class="btn btn-outline-secondary me-md-2">Cancel</a>
+                        <button type="submit" class="btn btn-primary">Save Document</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

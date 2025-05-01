@@ -2,6 +2,7 @@ import json
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
+from django.contrib.auth.models import User
 
 class Person(models.Model):
     """Model for storing personnel profiles"""
@@ -234,3 +235,178 @@ class WorkLog(models.Model):
 
     def __str__(self):
         return f"{self.task_assignment.person.name} - {self.task_assignment.task.title} - {self.date} ({self.hours_worked} hrs)"
+
+# Knowledge Management Models
+
+class DocumentTag(models.Model):
+    """Model for document tags/categories"""
+    name = models.CharField(max_length=100, unique=True)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    def __str__(self):
+        return self.name
+    
+    class Meta:
+        ordering = ['name']
+        verbose_name = "Document Tag"
+        verbose_name_plural = "Document Tags"
+
+class Document(models.Model):
+    """Model for storing documents related to projects"""
+    STATUS_CHOICES = (
+        ('draft', 'Draft'),
+        ('pending_approval', 'Pending Approval'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+        ('archived', 'Archived'),
+    )
+    
+    TYPE_CHOICES = (
+        ('report', 'Report'),
+        ('presentation', 'Presentation'),
+        ('specification', 'Specification'),
+        ('contract', 'Contract'),
+        ('manual', 'Manual'),
+        ('publication', 'Publication'),
+        ('other', 'Other'),
+    )
+    
+    VENUE_CHOICES = (
+        ('conference', 'Conference'),
+        ('journal', 'Journal'),
+        ('news_article', 'News Article'),
+        ('report', 'Report'),
+        ('book', 'Book'),
+        ('other', 'Other'),
+    )
+    
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    file = models.FileField(upload_to='documents/')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
+    document_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='other')
+    
+    # Relationships
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='documents', null=True, blank=True)
+    task = models.ForeignKey(Task, on_delete=models.SET_NULL, related_name='documents', null=True, blank=True)
+    milestone = models.ForeignKey(Milestone, on_delete=models.SET_NULL, related_name='documents', null=True, blank=True)
+    uploader = models.ForeignKey(Person, on_delete=models.CASCADE, related_name='uploaded_documents')
+    tags = models.ManyToManyField(DocumentTag, related_name='documents', blank=True)
+    
+    # Metadata
+    version = models.CharField(max_length=50, blank=True, help_text="Document version number")
+    _keywords = models.TextField(db_column='keywords', blank=True, default='[]')  # Stored as JSON
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    # LLM-extracted fields
+    _authors = models.TextField(db_column='authors', blank=True, default='[]')  # Stored as JSON
+    abstract = models.TextField(blank=True, help_text="Document abstract or summary")
+    publication_date = models.CharField(max_length=100, blank=True, help_text="Publication date (YYYY-MM-DD or year)")
+    publication_venue = models.CharField(max_length=20, choices=VENUE_CHOICES, blank=True, default='')
+    doi = models.CharField(max_length=255, blank=True, help_text="Digital Object Identifier")
+    url = models.URLField(blank=True, help_text="URL related to the document")
+    
+    # LLM-generated content
+    summary = models.TextField(blank=True, help_text="LLM-generated comprehensive summary")
+    _key_points = models.TextField(db_column='key_points', blank=True, default='[]')  # Stored as JSON
+    _takeaways = models.TextField(db_column='takeaways', blank=True, default='[]')  # Stored as JSON
+    
+    # Flags
+    is_llm_processed = models.BooleanField(default=False, help_text="Whether the document has been processed by LLM")
+    
+    def __str__(self):
+        return self.title
+    
+    @property
+    def keywords(self):
+        """Get the keywords as a list"""
+        if not self._keywords:
+            return []
+        return json.loads(self._keywords)
+    
+    @keywords.setter
+    def keywords(self, value):
+        """Set the keywords from a list"""
+        if isinstance(value, list):
+            self._keywords = json.dumps(value)
+        else:
+            self._keywords = '[]'
+    
+    @property
+    def authors(self):
+        """Get the authors as a list"""
+        if not self._authors:
+            return []
+        return json.loads(self._authors)
+    
+    @authors.setter
+    def authors(self, value):
+        """Set the authors from a list"""
+        if isinstance(value, list):
+            self._authors = json.dumps(value)
+        else:
+            self._authors = '[]'
+    
+    @property
+    def key_points(self):
+        """Get the key points as a list"""
+        if not self._key_points:
+            return []
+        return json.loads(self._key_points)
+    
+    @key_points.setter
+    def key_points(self, value):
+        """Set the key points from a list"""
+        if isinstance(value, list):
+            self._key_points = json.dumps(value)
+        else:
+            self._key_points = '[]'
+    
+    @property
+    def takeaways(self):
+        """Get the takeaways as a list"""
+        if not self._takeaways:
+            return []
+        return json.loads(self._takeaways)
+    
+    @takeaways.setter
+    def takeaways(self, value):
+        """Set the takeaways from a list"""
+        if isinstance(value, list):
+            self._takeaways = json.dumps(value)
+        else:
+            self._takeaways = '[]'
+    
+    @property
+    def has_pending_approval(self):
+        """Check if the document has a pending approval request"""
+        return self.approvals.filter(status='pending').exists()
+    
+    class Meta:
+        ordering = ['-created_at']
+
+class DocumentApproval(models.Model):
+    """Model for document approval workflow"""
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    )
+    
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='approvals')
+    requested_by = models.ForeignKey(Person, on_delete=models.CASCADE, related_name='document_approval_requests')
+    reviewed_by = models.ForeignKey(Person, on_delete=models.SET_NULL, null=True, blank=True, related_name='document_reviews')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    comments = models.TextField(blank=True)
+    requested_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    
+    def __str__(self):
+        return f"Approval for {self.document.title} - {self.get_status_display()}"
+    
+    class Meta:
+        ordering = ['-requested_at']
+        verbose_name = "Document Approval"
+        verbose_name_plural = "Document Approvals"

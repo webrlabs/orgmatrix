@@ -1,5 +1,9 @@
 from django.contrib import admin
-from .models import Person, Project, Match, Task, Milestone, Deliverable, TaskAssignment, TaskDependency, TaskMatch, WorkLog
+from .models import (
+    Person, Project, Match, Task, Milestone, Deliverable, 
+    TaskAssignment, TaskDependency, TaskMatch, WorkLog,
+    DocumentTag, Document, DocumentApproval
+)
 
 @admin.register(Person)
 class PersonAdmin(admin.ModelAdmin):
@@ -85,3 +89,48 @@ class WorkLogAdmin(admin.ModelAdmin):
     
     get_person.short_description = 'Person'
     get_task.short_description = 'Task'
+
+# Knowledge Management Admin
+
+@admin.register(DocumentTag)
+class DocumentTagAdmin(admin.ModelAdmin):
+    list_display = ('name', 'description', 'created_at')
+    search_fields = ('name', 'description')
+    readonly_fields = ('created_at',)
+
+@admin.register(Document)
+class DocumentAdmin(admin.ModelAdmin):
+    list_display = ('title', 'document_type', 'project', 'uploader', 'status', 'created_at')
+    list_filter = ('status', 'document_type', 'project', 'created_at', 'tags')
+    search_fields = ('title', 'description', 'keywords', 'uploader__name')
+    readonly_fields = ('created_at', 'updated_at')
+    filter_horizontal = ('tags',)
+    fieldsets = (
+        (None, {
+            'fields': ('title', 'description', 'file', 'uploader', 'status')
+        }),
+        ('Classification', {
+            'fields': ('document_type', 'version', 'tags', 'keywords')
+        }),
+        ('Related Items', {
+            'fields': ('project', 'task', 'milestone')
+        }),
+        ('Metadata', {
+            'fields': ('created_at', 'updated_at')
+        }),
+    )
+
+@admin.register(DocumentApproval)
+class DocumentApprovalAdmin(admin.ModelAdmin):
+    list_display = ('document', 'requested_by', 'reviewed_by', 'status', 'requested_at', 'reviewed_at')
+    list_filter = ('status', 'requested_at', 'reviewed_at')
+    search_fields = ('document__title', 'requested_by__name', 'reviewed_by__name', 'comments')
+    readonly_fields = ('requested_at',)
+    fieldsets = (
+        (None, {
+            'fields': ('document', 'requested_by', 'reviewed_by', 'status')
+        }),
+        ('Review Details', {
+            'fields': ('comments', 'requested_at', 'reviewed_at')
+        }),
+    )

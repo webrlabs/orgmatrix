@@ -51,6 +51,20 @@ urlpatterns = [
     
     # API Endpoints
     path('api/tasks/<int:task_id>/update-status/', update_task_status, name='update_task_status'),
+    
+    # Knowledge Management URLs
+    path('documents/', DocumentListView.as_view(), name='document_list'),
+    path('document/<int:pk>/', DocumentDetailView.as_view(), name='document_detail'),
+    path('document/create/', DocumentCreateView.as_view(), name='document_create'),
+    path('document/create/project/<int:project_id>/', DocumentCreateView.as_view(), name='document_create_for_project'),
+    path('document/create/task/<int:task_id>/', DocumentCreateView.as_view(), name='document_create_for_task'),
+    path('document/create/milestone/<int:milestone_id>/', DocumentCreateView.as_view(), name='document_create_for_milestone'),
+    path('document/<int:pk>/update/', DocumentUpdateView.as_view(), name='document_update'),
+    path('document/<int:pk>/delete/', DocumentDeleteView.as_view(), name='document_delete'),
+    path('document/<int:pk>/download/', DocumentDownloadView.as_view(), name='document_download'),
+    path('document/<int:pk>/request-approval/', DocumentApprovalRequestView.as_view(), name='document_request_approval'),
+    path('document/approval/<int:approval_id>/<str:action>/', DocumentApprovalReviewView.as_view(), name='document_approval_review'),
+    path('document/tag/create/', DocumentTagCreateView.as_view(), name='document_tag_create'),
 ]
 
 # Add media url patterns in development

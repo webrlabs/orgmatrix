@@ -140,7 +140,29 @@ This application assists government R&D organizations in identifying and assigni
     - Skill surpluses
     - Upskilling opportunities
 
-### 3.9 Knowledge Management
+### 3.9 Document Parser
+- System parses documents (e.g., reports, presentations) to extract key information using a large language model.
+- Extracted data includes:
+  - Title
+  - Authors
+  - Abstract (if applicable), otherwise generate a summary using LLM
+  - Keywords
+  - Publication date
+  - Publication venue (Must be one of conference, journal, news article, report, or book)
+  - Document type (report, presentation, etc.)
+  - DOI (if applicable)
+  - URL (if applicable)
+  - Project name (if applicable)
+  - Task name (if applicable)
+- Uses an LLM to generate the following from the document:
+  - Summary
+  - Key points
+  - Takeaways
+  - Keywords
+- User an upload documents in PDF, DOC, DOCX, PPT, PPTX, or TXT format.
+- Data is stored in a structured format (JSON and database).
+
+### 3.10 Knowledge Management
 - Users can upload documents (e.g., reports, presentations) related to projects.
 - Documents are tagged with project and task names for easy retrieval.
 - Documents are stored in a structured format (JSON and database).
@@ -169,7 +191,7 @@ This application assists government R&D organizations in identifying and assigni
   - Helps in faster staffing, proposal teaming, and cross-project collaboration.
   - Graph visualization tool to show connections between employees, skills, and projects.
 
-### 3.10 Time Sheet Management
+### 3.11 Time Sheet Management
 - Users can log hours worked on tasks.
 - Admins can approve or reject timesheets.
 - Timesheet includes:
@@ -193,14 +215,14 @@ This application assists government R&D organizations in identifying and assigni
   - Start and end dates
   - Comments (optional)
 
-### 3.11 Admin Features
+### 3.12 Admin Features
 - Admin dashboard for full CRUD (Create, Read, Update, Delete) on:
   - Users
   - Profiles
   - Projects
 - Can review, edit, or delete uploaded data.
 
-### 3.12 Authentication & Authorization
+### 3.13 Authentication & Authorization
 - Email/password login.
 - Role-based access control:
   - Admin, Project Manager, and User roles

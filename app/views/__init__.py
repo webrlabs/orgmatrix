@@ -43,3 +43,11 @@ from .matching import (
     compute_match_score, compute_matches_for_project, 
     compute_matches_for_task, compute_all_matches
 )
+
+# Document Management views
+from .document_views import (
+    DocumentListView, DocumentDetailView, DocumentCreateView, 
+    DocumentUpdateView, DocumentDeleteView, DocumentDownloadView,
+    DocumentApprovalRequestView, DocumentApprovalReviewView,
+    DocumentTagCreateView
+)

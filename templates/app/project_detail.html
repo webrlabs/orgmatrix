@@ -186,6 +186,82 @@
             </div>
         </div>
         
+        <!-- Project Documents -->
+        <div class="card mb-4">
+            <div class="card-header bg-light">
+                <div class="d-flex justify-content-between align-items-center">
+                    <strong>Project Documents</strong>
+                    <a href="{% url 'document_create_for_project' project_id=project.id %}" class="btn btn-sm btn-primary">
+                        Upload Document
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if project.documents.exists %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Type</th>
+                                    <th>Status</th>
+                                    <th>Uploaded</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for document in project.documents.all|slice:":5" %}
+                                    <tr>
+                                        <td>
+                                            <a href="{% url 'document_detail' document.id %}">
+                                                {{ document.title }}
+                                            </a>
+                                        </td>
+                                        <td>{{ document.get_document_type_display }}</td>
+                                        <td>
+                                            {% if document.status == 'draft' %}
+                                                <span class="badge bg-secondary">Draft</span>
+                                            {% elif document.status == 'pending_approval' %}
+                                                <span class="badge bg-warning text-dark">Pending</span>
+                                            {% elif document.status == 'approved' %}
+                                                <span class="badge bg-success">Approved</span>
+                                            {% elif document.status == 'rejected' %}
+                                                <span class="badge bg-danger">Rejected</span>
+                                            {% elif document.status == 'archived' %}
+                                                <span class="badge bg-secondary">Archived</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ document.created_at|date:"M j, Y" }}</td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <a href="{% url 'document_detail' document.id %}" class="btn btn-outline-primary">View</a>
+                                                <a href="{% url 'document_download' document.id %}" class="btn btn-outline-secondary">Download</a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    {% if project.documents.count > 5 %}
+                        <div class="text-center mt-3">
+                            <a href="{% url 'document_list' %}?project={{ project.id }}" class="btn btn-sm btn-outline-primary">
+                                View All Documents ({{ project.documents.count }})
+                            </a>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <p class="text-center">No documents uploaded for this project yet.</p>
+                    <p class="text-center">
+                        <a href="{% url 'document_create_for_project' project_id=project.id %}" class="btn btn-primary">
+                            Upload First Document
+                        </a>
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+        
         <!-- Personnel Matches -->
         <div class="card">
             <div class="card-header bg-light">
@@ -260,6 +336,9 @@
                     </a>
                     <a href="{% url 'compute_all_matches' %}" class="btn btn-outline-primary">
                         Recompute All Matches
+                    </a>
+                    <a href="{% url 'document_create_for_project' project_id=project.id %}" class="btn btn-outline-primary">
+                        Upload Document
                     </a>
                     <a href="{% url 'project_list' %}" class="btn btn-outline-secondary">
                         Back to Projects List

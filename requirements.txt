@@ -8,6 +8,10 @@ pdfminer.six==20250327
 PyMuPDF==1.25.5
 # spacy==3.8.2
 
+# Document parsing for various formats
+python-docx==1.1.2  # For .docx files
+python-pptx==1.0.1  # For .pptx files
+
 # Download the English model for spaCy
 # Run this after installing the requirements:
 # python -m spacy download en_core_web_sm

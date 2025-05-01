@@ -1,5 +1,8 @@
 from django import forms
-from .models import Person, Project, Task, Milestone, Deliverable, TaskAssignment, WorkLog
+from .models import (
+    Person, Project, Task, Milestone, Deliverable, TaskAssignment, WorkLog,
+    DocumentTag, Document, DocumentApproval
+)
 
 class ResumeUploadForm(forms.Form):
     """Form for uploading resume files"""
@@ -276,3 +279,263 @@ class WorkLogForm(forms.ModelForm):
                 person=person
             ).select_related('task', 'task__project')
             self.fields['task_assignment'].label_from_instance = lambda obj: f"{obj.task.project.title} - {obj.task.title}"
+
+# Knowledge Management Forms
+
+class DocumentTagForm(forms.ModelForm):
+    """Form for creating and editing document tags"""
+    class Meta:
+        model = DocumentTag
+        fields = ['name', 'description']
+        widgets = {
+            'description': forms.Textarea(attrs={'rows': 2}),
+        }
+
+class DocumentUploadForm(forms.ModelForm):
+    """Form for uploading documents"""
+    keywords = forms.CharField(
+        widget=forms.Textarea(attrs={'rows': 2}),
+        help_text='Enter keywords separated by commas (e.g. AI, Machine Learning, Python)',
+        required=False
+    )
+    
+    authors = forms.CharField(
+        widget=forms.Textarea(attrs={'rows': 2}),
+        help_text='Enter authors separated by commas',
+        required=False
+    )
+    
+    key_points = forms.CharField(
+        widget=forms.Textarea(attrs={'rows': 3}),
+        help_text='Enter key points separated by new lines',
+        required=False
+    )
+    
+    takeaways = forms.CharField(
+        widget=forms.Textarea(attrs={'rows': 3}),
+        help_text='Enter takeaways separated by new lines',
+        required=False
+    )
+    
+    use_llm = forms.BooleanField(
+        label='Use AI to extract document information',
+        help_text='Uses AI to automatically extract metadata and generate summaries',
+        required=False,
+        initial=True
+    )
+    
+    class Meta:
+        model = Document
+        fields = [
+            'title', 'description', 'file', 'document_type', 'version',
+            'project', 'task', 'milestone', 'keywords', 'tags',
+            'authors', 'abstract', 'publication_date', 'publication_venue',
+            'doi', 'url', 'summary', 'key_points', 'takeaways'
+        ]
+        widgets = {
+            'description': forms.Textarea(attrs={'rows': 3}),
+            'file': forms.FileInput(attrs={'accept': '.pdf,.doc,.docx,.ppt,.pptx,.txt'}),
+            'abstract': forms.Textarea(attrs={'rows': 4}),
+            'summary': forms.Textarea(attrs={'rows': 5}),
+            'publication_date': forms.TextInput(attrs={'placeholder': 'YYYY-MM-DD or YYYY'}),
+            'doi': forms.TextInput(attrs={'placeholder': 'e.g., 10.1000/xyz123'}),
+            'url': forms.URLInput(attrs={'placeholder': 'https://example.com/document'}),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        project = kwargs.pop('project', None)
+        task = kwargs.pop('task', None)
+        milestone = kwargs.pop('milestone', None)
+        uploader = kwargs.pop('uploader', None)
+        super().__init__(*args, **kwargs)
+        
+        # Set up the tags field to use checkboxes
+        self.fields['tags'].widget = forms.CheckboxSelectMultiple()
+        self.fields['tags'].queryset = DocumentTag.objects.all().order_by('name')
+        
+        # If project is provided, set the project field
+        if project:
+            self.fields['project'].initial = project
+            self.fields['project'].widget = forms.HiddenInput()
+            # Filter tasks to be from this project
+            self.fields['task'].queryset = Task.objects.filter(project=project)
+            self.fields['milestone'].queryset = Milestone.objects.filter(project=project)
+        
+        # If task is provided, set the task field
+        if task:
+            self.fields['task'].initial = task
+            self.fields['task'].widget = forms.HiddenInput()
+            # Set the project to the task's project
+            self.fields['project'].initial = task.project
+            self.fields['project'].widget = forms.HiddenInput()
+            
+        # If milestone is provided, set the milestone field
+        if milestone:
+            self.fields['milestone'].initial = milestone
+            self.fields['milestone'].widget = forms.HiddenInput()
+            # Set the project to the milestone's project
+            self.fields['project'].initial = milestone.project
+            self.fields['project'].widget = forms.HiddenInput()
+            
+        # Store the uploader to use in the save method
+        self.uploader = uploader
+        
+        # Convert list fields to appropriate string format for editing
+        if self.instance.pk:
+            if self.instance.keywords:
+                self.initial['keywords'] = ', '.join(self.instance.keywords)
+            if self.instance.authors:
+                self.initial['authors'] = ', '.join(self.instance.authors)
+            if self.instance.key_points:
+                self.initial['key_points'] = '\n'.join(self.instance.key_points)
+            if self.instance.takeaways:
+                self.initial['takeaways'] = '\n'.join(self.instance.takeaways)
+    
+    def clean_file(self):
+        file = self.cleaned_data.get('file')
+        if file:
+            # Check file size (10MB limit)
+            if file.size > 10 * 1024 * 1024:
+                raise forms.ValidationError('File size must be under 10MB.')
+                
+            # Check file extension
+            allowed_extensions = ['.pdf', '.doc', '.docx', '.ppt', '.pptx', '.txt']
+            ext = file.name[file.name.rfind('.'):].lower()
+            if ext not in allowed_extensions:
+                raise forms.ValidationError(f'Only {", ".join(allowed_extensions)} files are allowed.')
+        return file
+    
+    def clean_keywords(self):
+        keywords_text = self.cleaned_data.get('keywords', '')
+        if keywords_text:
+            # Convert comma-separated string to list
+            keywords = [k.strip() for k in keywords_text.split(',') if k.strip()]
+            return keywords
+        return []
+    
+    def clean_authors(self):
+        authors_text = self.cleaned_data.get('authors', '')
+        if authors_text:
+            # Convert comma-separated string to list
+            authors = [a.strip() for a in authors_text.split(',') if a.strip()]
+            return authors
+        return []
+    
+    def clean_key_points(self):
+        key_points_text = self.cleaned_data.get('key_points', '')
+        if key_points_text:
+            # Convert newline-separated string to list
+            key_points = [kp.strip() for kp in key_points_text.split('\n') if kp.strip()]
+            return key_points
+        return []
+    
+    def clean_takeaways(self):
+        takeaways_text = self.cleaned_data.get('takeaways', '')
+        if takeaways_text:
+            # Convert newline-separated string to list
+            takeaways = [t.strip() for t in takeaways_text.split('\n') if t.strip()]
+            return takeaways
+        return []
+    
+    def save(self, commit=True):
+        document = super().save(commit=False)
+        
+        # Set the list fields
+        document.keywords = self.cleaned_data.get('keywords', [])
+        document.authors = self.cleaned_data.get('authors', [])
+        document.key_points = self.cleaned_data.get('key_points', [])
+        document.takeaways = self.cleaned_data.get('takeaways', [])
+        
+        # Set the uploader if provided
+        if self.uploader and not document.pk:  # Only set on creation
+            document.uploader = self.uploader
+            
+        if commit:
+            document.save()
+            self.save_m2m()  # Save tags
+        return document
+
+class DocumentSearchForm(forms.Form):
+    """Form for searching documents"""
+    query = forms.CharField(
+        label='Search',
+        max_length=100,
+        required=False,
+        widget=forms.TextInput(attrs={'placeholder': 'Search by title, keywords, or content'})
+    )
+    project = forms.ModelChoiceField(
+        queryset=Project.objects.all().order_by('title'),
+        empty_label='All Projects',
+        required=False
+    )
+    document_type = forms.ChoiceField(
+        choices=[('', 'All Types')] + list(Document.TYPE_CHOICES),
+        required=False
+    )
+    status = forms.ChoiceField(
+        choices=[('', 'All Statuses')] + list(Document.STATUS_CHOICES),
+        required=False
+    )
+    tags = forms.ModelMultipleChoiceField(
+        queryset=DocumentTag.objects.all().order_by('name'),
+        required=False,
+        widget=forms.CheckboxSelectMultiple
+    )
+    date_from = forms.DateField(
+        label='From',
+        required=False,
+        widget=forms.DateInput(attrs={'type': 'date'})
+    )
+    date_to = forms.DateField(
+        label='To',
+        required=False,
+        widget=forms.DateInput(attrs={'type': 'date'})
+    )
+
+class DocumentApprovalForm(forms.ModelForm):
+    """Form for document approval requests"""
+    class Meta:
+        model = DocumentApproval
+        fields = ['comments']
+        widgets = {
+            'comments': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Reason for approval request or review comments'}),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        self.document = kwargs.pop('document', None)
+        self.requested_by = kwargs.pop('requested_by', None)
+        self.action = kwargs.pop('action', 'request')  # 'request', 'approve', or 'reject'
+        super().__init__(*args, **kwargs)
+        
+        if self.action in ['approve', 'reject']:
+            self.fields['comments'].label = 'Review Comments'
+    
+    def save(self, commit=True):
+        approval = super().save(commit=False)
+        
+        if not approval.pk:  # New approval request
+            approval.document = self.document
+            approval.requested_by = self.requested_by
+            approval.status = 'pending'
+        else:  # Existing approval being updated
+            # Set the status based on the action
+            if self.action == 'approve':
+                approval.status = 'approved'
+            elif self.action == 'reject':
+                approval.status = 'rejected'
+                
+            # Update the document status
+            if self.action == 'approve':
+                approval.document.status = 'approved'
+            elif self.action == 'reject':
+                approval.document.status = 'rejected'
+            
+            # Save the document
+            approval.document.save()
+            
+            # Set reviewed_at timestamp
+            approval.reviewed_at = timezone.now()
+        
+        if commit:
+            approval.save()
+        return approval

@@ -15,7 +15,7 @@ django.setup()
 # Load environment variables from .env file
 load_dotenv()
 
-from app.ai_agent import run_agent_query
+from app.llm.ai_agent import run_agent_query
 
 
 async def test_agent_queries():

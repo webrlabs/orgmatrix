@@ -6,7 +6,7 @@ from pdfminer.layout import LAParams
 # import spacy  # Temporarily disabled
 # from spacy.matcher import Matcher  # Temporarily disabled
 from .models import Person
-from .llm_resume_parser import create_person_from_resume_llm  # Import LLM parser as fallback
+from .llm.resume_parser import create_person_from_resume_llm  # Import LLM parser as fallback
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)

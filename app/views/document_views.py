@@ -169,7 +169,7 @@ class DocumentCreateView(CreateView):
             # Create temporary file
             import os
             import tempfile
-            from ..llm_document_parser import process_document_with_llm
+            from ..llm.document_parser import process_document_with_llm
             
             # Initialize form with the request data
             form_data = {

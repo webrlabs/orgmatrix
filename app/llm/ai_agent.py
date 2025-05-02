@@ -9,6 +9,8 @@ from asgiref.sync import sync_to_async
 
 from app.models import Project, Task, Person, TaskAssignment, Milestone, Deliverable
 
+from ..llm.provider import get_llm_provider
+
 
 @dataclass
 class OrgMatrixDependencies:
@@ -62,8 +64,9 @@ class AgentResponse(BaseModel):
 
 
 # Create the agent
+provider = ':'.join(get_llm_provider())
 org_matrix_agent = Agent(
-    'openai:gpt-4o',
+    provider,
     deps_type=OrgMatrixDependencies,
     output_type=AgentResponse,
     system_prompt="""

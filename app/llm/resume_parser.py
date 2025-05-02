@@ -1,21 +1,16 @@
-import os
 import json
 import logging
-import tempfile
-from pathlib import Path
 
 import litellm
-from dotenv import load_dotenv
 from pdfminer.high_level import extract_text
 
-from .models import Person
+from ..models import Person
+from ..llm.provider import get_llm_provider
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Load environment variables from .env file
-load_dotenv()
 
 class LLMResumeParser:
     """
@@ -25,43 +20,7 @@ class LLMResumeParser:
     
     def __init__(self):
         """Initialize the LLM parser with configuration from environment variables"""
-        # Get provider and model from environment variables
-        self.provider = os.getenv("DEFAULT_LLM_PROVIDER", "openai")
-        self.model_name = os.getenv("DEFAULT_MODEL_NAME", "gpt-4o")
-        
-        # Configure the model based on the provider
-        if self.provider == "openai":
-            self.model = f"gpt-4o"
-            if not os.getenv("OPENAI_API_KEY"):
-                logger.warning("OPENAI_API_KEY not found in environment variables")
-        elif self.provider == "anthropic":
-            self.model = "claude-3-opus-20240229"
-            if not os.getenv("ANTHROPIC_API_KEY"):
-                logger.warning("ANTHROPIC_API_KEY not found in environment variables")
-        elif self.provider == "google":
-            self.model = "gemini-1.5-pro"
-            if not os.getenv("GOOGLE_API_KEY"):
-                logger.warning("GOOGLE_API_KEY not found in environment variables")
-        elif self.provider == "ollama":
-            self.model = "llama3:70b"
-            base_url = os.getenv("OLLAMA_API_BASE", "http://localhost:11434")
-            os.environ["OLLAMA_API_BASE"] = base_url
-        elif self.provider == "vllm":
-            # VLLM requires a different setup
-            self.model = os.getenv("VLLM_MODEL", "meta-llama/Llama-2-70b-chat-hf")
-            base_url = os.getenv("VLLM_API_BASE", "http://localhost:8000/v1")
-            os.environ["VLLM_API_BASE"] = base_url
-        else:
-            # Default to OpenAI if provider is not recognized
-            logger.warning(f"Unrecognized provider: {self.provider}, defaulting to OpenAI")
-            self.provider = "openai"
-            self.model = "gpt-4o"
-        
-        # Override the model name if specified in environment
-        if self.model_name:
-            self.model = self.model_name
-            
-        logger.info(f"Using LLM provider: {self.provider}, model: {self.model}")
+        self.provider, self.model = get_llm_provider()
     
     def extract_text_from_pdf(self, pdf_path):
         """Extract text from a PDF file using pdfminer.six"""

@@ -19,7 +19,7 @@ from decimal import Decimal
 from .models import Person, Project, Match, Task, Milestone, Deliverable, TaskMatch, TaskDependency, TaskAssignment, WorkLog
 from .forms import ResumeUploadForm, ProjectForm, PersonEditForm, TaskForm, MilestoneForm, DeliverableForm, TaskAssignmentInlineFormSet, WorkLogForm
 from .nlp_resume_parser import create_person_from_resume
-from .llm_resume_parser import create_person_from_resume_llm
+from .llm.resume_parser import create_person_from_resume_llm
 
 def home(request):
     """Home page view"""

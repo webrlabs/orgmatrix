@@ -27,7 +27,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'orgmatrix.settings')
 django.setup()
 
 # Import after Django setup
-from app.llm_resume_parser import LLMResumeParser
+from app.llm.resume_parser import LLMResumeParser
 
 def main():
     # Check if a file path is provided

@@ -6,7 +6,7 @@ from django.views.decorators.http import require_POST
 # from django.contrib.auth.decorators import login_required
 import asyncio
 
-from app.ai_agent import run_agent_query
+from app.llm.ai_agent import run_agent_query
 
 
 # @login_required

@@ -34,6 +34,156 @@
 {% block extra_js %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
+        const fileInput = document.getElementById('id_file');
+        const parseButton = document.getElementById('parse-button'); // Will add this ID later
+        const documentDetailsSection = document.getElementById('document-details-section'); // Will add this ID later
+        const loadingIndicator = document.getElementById('loading-indicator'); // Will add this ID later
+        const documentForm = document.getElementById('documentForm');
+        const saveButton = document.getElementById('save-button'); // Will add this ID later
+
+        // Initially hide the main form details and loading indicator
+        // We select these later, but prepare the logic
+        function initializeFormState() {
+            const detailsSection = document.getElementById('document-details-section');
+            const loader = document.getElementById('loading-indicator');
+            if (detailsSection) detailsSection.style.display = 'none';
+            if (loader) loader.style.display = 'none';
+        }
+        initializeFormState(); // Call immediately
+
+        // Event listener for the Parse button (will be added later)
+        document.body.addEventListener('click', function(event) {
+            if (event.target && event.target.id === 'parse-button') {
+                event.preventDefault(); // Prevent default button behavior
+
+                const currentFileInput = document.getElementById('id_file'); // Re-select in case DOM changed
+                const currentDetailsSection = document.getElementById('document-details-section');
+                const currentLoadingIndicator = document.getElementById('loading-indicator');
+                const currentParseButton = event.target;
+
+
+                if (!currentFileInput || !currentFileInput.files || currentFileInput.files.length === 0) {
+                    alert('Please select a file to parse.');
+                    return;
+                }
+
+                if (!currentLoadingIndicator || !currentDetailsSection) {
+                    console.error("Required elements (loading indicator or details section) not found.");
+                    return;
+                }
+
+                // Show loading indicator
+                currentLoadingIndicator.style.display = 'block';
+                currentParseButton.disabled = true; // Disable button while processing
+
+                // --- Real AJAX call to parse the document ---
+                const formData = new FormData();
+                formData.append('file', currentFileInput.files[0]);
+                formData.append('parse_document', 'true'); // Flag for the view
+
+                // Get CSRF token
+                const csrfTokenInput = documentForm.querySelector('input[name="csrfmiddlewaretoken"]');
+                if (!csrfTokenInput) {
+                    console.error('CSRF token input not found!');
+                    alert('Error: Missing security token. Cannot proceed.');
+                    currentLoadingIndicator.style.display = 'none';
+                    currentParseButton.disabled = false;
+                    return;
+                }
+                formData.append('csrfmiddlewaretoken', csrfTokenInput.value);
+
+                // Use the form's action URL for the fetch request
+                const formActionUrl = documentForm.getAttribute('action') || window.location.pathname;
+
+                fetch(formActionUrl, {
+                    method: 'POST',
+                    headers: {
+                        // 'Content-Type': 'multipart/form-data' is set automatically by browser for FormData
+                        'X-CSRFToken': csrfTokenInput.value,
+                        'X-Requested-With': 'XMLHttpRequest' // Optional: helps view identify AJAX
+                    },
+                    body: formData
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.text(); // Get the HTML response as text
+                })
+                .then(html => {
+                    // Parse the HTML response
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+
+                    // Find the details section in the response HTML
+                    const newDetailsSection = doc.getElementById('document-details-section');
+                    const formErrors = doc.querySelector('.alert.alert-danger'); // Check for form errors returned
+
+                    if (formErrors) {
+                         // Display errors from the server if any (e.g., parsing failed server-side)
+                         // You might want a dedicated error display area
+                         alert("Server returned errors. Check console or messages area.");
+                         console.error("Server errors:", formErrors.innerText);
+                         // Optionally display formErrors.innerHTML somewhere user-visible
+                    } else if (newDetailsSection) {
+                        // Replace the content of the existing details section
+                        currentDetailsSection.innerHTML = newDetailsSection.innerHTML;
+
+                        // Show the now-populated section
+                        currentDetailsSection.style.display = 'block';
+
+                        // Re-initialize dynamic field visibility and validation for the new content
+                        // Important: Re-select elements within the *new* currentDetailsSection if needed
+                        const newProjectField = currentDetailsSection.querySelector('#id_project');
+                        const newDocumentTypeField = currentDetailsSection.querySelector('#id_document_type');
+
+                        if (newProjectField) {
+                            // Re-attach listeners if they were lost during innerHTML replacement
+                            newProjectField.addEventListener('change', updateFieldsVisibility);
+                            updateFieldsVisibility(); // Initial check after population
+                        }
+                        if (newDocumentTypeField) {
+                             // Re-attach listeners if needed
+                             newDocumentTypeField.addEventListener('change', updateFileValidation);
+                             updateFileValidation(); // Initial check
+                        }
+                         // Re-attach listener for file input if needed (though it's outside the replaced section)
+                         // fileInput.addEventListener('change', validateFile); // Already attached?
+
+                        console.log('Form populated from server response.');
+                        // Optionally show a success message to the user
+                        // e.g., using a temporary message area or Bootstrap alert
+                        const infoContainer = document.getElementById('upload-section'); // Add message near upload
+                        let successMsg = infoContainer.querySelector('.alert-success');
+                        if (!successMsg) {
+                            successMsg = document.createElement('div');
+                            successMsg.className = 'alert alert-success mt-3';
+                            infoContainer.appendChild(successMsg);
+                        }
+                        successMsg.textContent = 'Document parsed. Please review the details below and save.';
+                        successMsg.style.display = 'block';
+                        setTimeout(() => { successMsg.style.display = 'none'; }, 5000); // Hide after 5s
+
+
+                    } else {
+                        console.error('Could not find #document-details-section in the server response.');
+                        alert('Error: Received an unexpected response from the server.');
+                    }
+                })
+                .catch(error => {
+                    console.error('Fetch error:', error);
+                    alert(`An error occurred while parsing the document: ${error.message}`);
+                })
+                .finally(() => {
+                    // Hide loading indicator and re-enable button regardless of success/failure
+                    currentLoadingIndicator.style.display = 'none';
+                    currentParseButton.disabled = false;
+                });
+                // --- End Real AJAX call ---
+            }
+        });
+
+
         // Show/hide related fields based on project selection
         const projectField = document.getElementById('id_project');
         
@@ -76,10 +226,11 @@
         }
         
         // Type-specific validation and handling
-        const fileInput = document.getElementById('id_file');
-        const documentTypeField = document.getElementById('id_document_type');
+        // const fileInput = document.getElementById('id_file'); // Already declared above
+        const documentTypeField = document.getElementById('id_document_type'); // Keep this one if needed here
         
-        if (fileInput && documentTypeField) {
+        // Use the fileInput declared at the top scope
+        if (fileInput && documentTypeField) { 
             documentTypeField.addEventListener('change', function() {
                 updateFileValidation();
             });
@@ -89,15 +240,18 @@
             });
             
             function updateFileValidation() {
-                // Reset any error messages
-                const errorDiv = document.getElementById('file-error');
-                if (errorDiv) {
-                    errorDiv.remove();
-                }
-                
-                // Set accept attribute based on document type
-                const documentType = documentTypeField.value;
-                switch (documentType) {
+                // Reset any error messages in the dedicated container
+                const errorContainer = document.getElementById('file-error-container');
+                if (errorContainer) errorContainer.innerHTML = ''; // Clear previous errors
+
+                // Set accept attribute based on document type (only if the field is visible)
+                let documentType = '';
+                 if (documentTypeField && documentTypeField.offsetParent !== null) { // Check if visible
+                    documentType = documentTypeField.value;
+                 }
+
+                // Determine accepted types based on visible document type or default
+                switch (documentType) { // documentType might be '' if field is hidden
                     case 'report':
                     case 'publication':
                         fileInput.setAttribute('accept', '.pdf,.doc,.docx');
@@ -115,11 +269,13 @@
             }
             
             function validateFile() {
-                // Remove any existing error message
-                const existingError = document.getElementById('file-error');
-                if (existingError) {
-                    existingError.remove();
+                // Target the dedicated error container
+                const errorContainer = document.getElementById('file-error-container');
+                if (!errorContainer) {
+                    console.error("File error container not found.");
+                    return; // Exit if container not found
                 }
+                errorContainer.innerHTML = ''; // Clear previous errors in the container
                 
                 if (fileInput.files.length > 0) {
                     const file = fileInput.files[0];
@@ -130,20 +286,23 @@
                     // Check file size
                     if (fileSize > maxSize) {
                         const errorDiv = document.createElement('div');
-                        errorDiv.id = 'file-error';
+                        errorDiv.id = 'file-error'; // Keep ID for potential targeting
                         errorDiv.className = 'alert alert-danger mt-2';
                         errorDiv.textContent = 'File size exceeds 10MB limit';
-                        fileInput.parentNode.appendChild(errorDiv);
+                        errorContainer.appendChild(errorDiv); // Append error to the container
                         fileInput.value = ''; // Clear the input
                         return;
                     }
                     
-                    // Check file extension based on document type
+                    // Check file extension based on document type (only if visible)
                     const ext = fileName.substring(fileName.lastIndexOf('.'));
-                    const documentType = documentTypeField.value;
+                    let documentType = '';
+                    if (documentTypeField && documentTypeField.offsetParent !== null) { // Check if visible
+                        documentType = documentTypeField.value;
+                    }
                     let validExtensions = [];
                     
-                    switch (documentType) {
+                    switch (documentType) { // documentType might be '' if field is hidden
                         case 'report':
                         case 'publication':
                             validExtensions = ['.pdf', '.doc', '.docx'];
@@ -161,18 +320,28 @@
                     
                     if (!validExtensions.includes(ext)) {
                         const errorDiv = document.createElement('div');
-                        errorDiv.id = 'file-error';
+                        errorDiv.id = 'file-error'; // Keep ID
                         errorDiv.className = 'alert alert-danger mt-2';
                         errorDiv.textContent = `Invalid file type. Allowed types: ${validExtensions.join(', ')}`;
-                        fileInput.parentNode.appendChild(errorDiv);
+                        errorContainer.appendChild(errorDiv); // Append error to the container
                         fileInput.value = ''; // Clear the input
                     }
                 }
             }
             
-            // Initial call to set up file validation
-            updateFileValidation();
+            // Initial call to set up file validation if the field exists and is visible
+            const initialDocumentTypeField = document.getElementById('id_document_type');
+            if (initialDocumentTypeField && initialDocumentTypeField.offsetParent !== null) { // Check if visible
+                 updateFileValidation();
+            }
         }
+
+        // Ensure form submission only happens via the 'Save Document' button
+        // if (documentForm && saveButton) { // saveButton might not exist yet
+        //     documentForm.addEventListener('submit', function(event) {
+        //         // You might add final validation here if needed
+        //     });
+        // }
     });
 </script>
 {% endblock %}
@@ -201,51 +370,76 @@
                             </ul>
                         </div>
                     {% endif %}
-                    
-                    <!-- Initial File Upload Section -->
-                    <div class="form-section">
-                        <h5>Upload Document</h5>
+
+                    <!-- Step 1: File Upload and Parse -->
+                    <div class="form-section" id="upload-section">
+                        <h5>Step 1: Upload and Parse Document</h5>
                         <hr>
-                        
-                        <div class="alert alert-info mb-4">
+                        <div class="alert alert-info mb-3">
                             <i class="fas fa-info-circle me-2"></i>
-                            Upload a document and click "Parse Document" to extract information automatically,
-                            or fill in the form fields manually.
+                            Select a document file and click "Parse Document" to automatically extract information.
                         </div>
-                        
                         <div class="row align-items-end">
-                            <div class="col-md-4">
+                             <div class="col-md-8">
                                 <div class="mb-3">
-                                    <label for="{{ form.title.id_for_label }}" class="form-label required-label">Title</label>
-                                    {{ form.title }}
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-4">
-                                <div class="mb-3">
-                                    <label for="{{ form.file.id_for_label }}" class="form-label required-label">File</label>
+                                    <label for="{{ form.file.id_for_label }}" class="form-label required-label">Document File</label>
                                     {{ form.file }}
+                                    <!-- File validation errors will be handled by JS -->
+                                    <div id="file-error-container"></div> {# Container for JS file errors #}
                                 </div>
                             </div>
-                            
                             <div class="col-md-4">
                                 <div class="mb-3">
-                                    <button type="submit" name="parse_document" class="btn btn-primary w-100">
+                                     <button type="button" id="parse-button" class="btn btn-primary w-100">
                                         <i class="fas fa-magic me-2"></i> Parse Document
                                     </button>
                                 </div>
                             </div>
                         </div>
-                        
-                        <!-- Hidden use_llm field -->
-                        <div style="display: none;">
-                            {{ form.use_llm }}
+                         <!-- Loading Indicator -->
+                        <div id="loading-indicator" class="text-center my-3" style="display: none;">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2">Parsing document, please wait...</p>
                         </div>
                     </div>
-                    
-                    <!-- Project Association -->
-                    <div class="form-section">
-                        <h5>Project Association</h5>
+
+                    <!-- Step 2: Document Details (Initially Hidden) -->
+                    <div id="document-details-section" style="display: none;">
+                        <hr class="my-4">
+                        <h5>Step 2: Review and Save Document Details</h5>
+                        <hr>
+
+                         <!-- Title Field (Moved here) -->
+                         <div class="form-section">
+                             <div class="mb-3">
+                                <label for="{{ form.title.id_for_label }}" class="form-label required-label">Title</label>
+                                {{ form.title }}
+                             </div>
+                         </div>
+                         
+                         <!-- Hidden use_llm field (Moved here) -->
+                         <div style="display: none;">
+                            {{ form.use_llm }}
+                         </div>
+
+                         <!-- Document Type Field (Ensure it's here and editable) -->
+                         <div class="form-section">
+                             <div class="mb-3">
+                                 <label for="{{ form.document_type.id_for_label }}" class="form-label required-label">Document Type</label>
+                                 {{ form.document_type }}
+                                 {% if form.document_type.errors %}
+                                     <div class="invalid-feedback d-block">
+                                         {{ form.document_type.errors|join:", " }}
+                                     </div>
+                                 {% endif %}
+                             </div>
+                         </div>
+
+                        <!-- Project Association -->
+                        <div class="form-section">
+                            <h5>Project Association</h5>
                         <hr>
                         
                         <div class="mb-3">
@@ -399,8 +593,9 @@
                     
                     <div class="d-grid gap-2 d-flex justify-content-end">
                         <a href="{% if request.GET.next %}{{ request.GET.next }}{% else %}{% url 'document_list' %}{% endif %}" class="btn btn-outline-secondary me-md-2">Cancel</a>
-                        <button type="submit" class="btn btn-primary">Save Document</button>
+                        <button type="submit" id="save-button" class="btn btn-primary">Save Document</button> {# Added ID here #}
                     </div>
+                 </div> {# End of document-details-section #}
                 </form>
             </div>
         </div>

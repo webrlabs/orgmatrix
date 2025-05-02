@@ -13,7 +13,7 @@ from django.contrib import messages
 from ..models import Person
 from ..forms import ResumeUploadForm
 from ..nlp_resume_parser import create_person_from_resume
-from ..llm_resume_parser import create_person_from_resume_llm
+from ..llm.resume_parser import create_person_from_resume_llm
 
 def home(request):
     """Home page view"""

@@ -3,20 +3,19 @@ Document-related views for the OrgMatrix application.
 Includes document management, search, approval, and more.
 """
 
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import redirect, get_object_or_404
 from django.urls import reverse, reverse_lazy
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.utils.decorators import method_decorator
+from django.contrib.auth.mixins import LoginRequiredMixin # Import LoginRequiredMixin
 from django.db.models import Q, Count
-from django.http import HttpResponse, FileResponse, Http404
+from django.http import FileResponse
 from django.utils import timezone
-from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView, FormView, View
+from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView, View
 
 from ..models import Document, DocumentTag, DocumentApproval, Project, Task, Milestone, Person
 from ..forms import DocumentUploadForm, DocumentTagForm, DocumentSearchForm, DocumentApprovalForm
 
-class DocumentListView(ListView):
+class DocumentListView(LoginRequiredMixin, ListView): # Add LoginRequiredMixin
     """View for listing documents with search and filter capabilities"""
     model = Document
     template_name = 'app/document_list.html'
@@ -95,7 +94,7 @@ class DocumentListView(ListView):
         
         return context
 
-class DocumentDetailView(DetailView):
+class DocumentDetailView(LoginRequiredMixin, DetailView): # Add LoginRequiredMixin
     """View for displaying document details"""
     model = Document
     template_name = 'app/document_detail.html'
@@ -120,7 +119,7 @@ class DocumentDetailView(DetailView):
         
         return context
 
-class DocumentCreateView(CreateView):
+class DocumentCreateView(LoginRequiredMixin, CreateView): # Add LoginRequiredMixin
     """View for uploading new documents"""
     model = Document
     form_class = DocumentUploadForm
@@ -298,7 +297,7 @@ class DocumentCreateView(CreateView):
         else:
             return reverse('document_detail', kwargs={'pk': self.object.pk})
 
-class DocumentUpdateView(UpdateView):
+class DocumentUpdateView(LoginRequiredMixin, UpdateView): # Add LoginRequiredMixin
     """View for editing existing documents"""
     model = Document
     form_class = DocumentUploadForm
@@ -323,7 +322,7 @@ class DocumentUpdateView(UpdateView):
     def get_success_url(self):
         return reverse('document_detail', kwargs={'pk': self.object.pk})
 
-class DocumentDeleteView(DeleteView):
+class DocumentDeleteView(LoginRequiredMixin, DeleteView): # Add LoginRequiredMixin
     """View for deleting documents"""
     model = Document
     template_name = 'app/document_confirm_delete.html'
@@ -334,7 +333,7 @@ class DocumentDeleteView(DeleteView):
         messages.success(request, f'Document "{document.title}" deleted successfully.')
         return super().delete(request, *args, **kwargs)
 
-class DocumentApprovalRequestView(CreateView):
+class DocumentApprovalRequestView(LoginRequiredMixin, CreateView): # Add LoginRequiredMixin
     """View for requesting document approval"""
     model = DocumentApproval
     form_class = DocumentApprovalForm
@@ -367,7 +366,7 @@ class DocumentApprovalRequestView(CreateView):
     def get_success_url(self):
         return reverse('document_detail', kwargs={'pk': self.kwargs['pk']})
 
-class DocumentApprovalReviewView(UpdateView):
+class DocumentApprovalReviewView(LoginRequiredMixin, UpdateView): # Add LoginRequiredMixin
     """View for reviewing document approval requests"""
     model = DocumentApproval
     form_class = DocumentApprovalForm
@@ -403,7 +402,7 @@ class DocumentApprovalReviewView(UpdateView):
     def get_success_url(self):
         return reverse('document_detail', kwargs={'pk': self.object.document.pk})
 
-class DocumentDownloadView(View):
+class DocumentDownloadView(LoginRequiredMixin, View): # Add LoginRequiredMixin
     """View for downloading document files"""
     def get(self, request, pk):
         document = get_object_or_404(Document, pk=pk)
@@ -417,7 +416,7 @@ class DocumentDownloadView(View):
             messages.error(request, f'Error downloading file: {str(e)}')
             return redirect('document_detail', pk=pk)
 
-class DocumentTagCreateView(CreateView):
+class DocumentTagCreateView(LoginRequiredMixin, CreateView): # Add LoginRequiredMixin
     """View for creating document tags"""
     model = DocumentTag
     form_class = DocumentTagForm

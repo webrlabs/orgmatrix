@@ -7,9 +7,11 @@ import json
 from django.shortcuts import render, get_object_or_404
 from django.http import JsonResponse
 from django.utils import timezone
+from django.contrib.auth.decorators import login_required
 
 from ..models import Person, Project, Task, Milestone, Deliverable, TaskDependency
 
+@login_required # Add login required decorator
 def org_chart_view(request):
     """View for displaying the organizational chart"""
     try:
@@ -79,6 +81,7 @@ def org_chart_view(request):
             ])
         })
 
+@login_required # Add login required decorator
 def project_gantt_view(request, pk):
     """View for displaying Gantt chart for a project"""
     project = get_object_or_404(Project, pk=pk)
@@ -114,6 +117,7 @@ def project_gantt_view(request, pk):
         'date_range': date_range,
     })
 
+@login_required # Add login required decorator
 def project_gantt_data(request, pk):
     """API view to return JSON data for Gantt chart"""
     project = get_object_or_404(Project, pk=pk)

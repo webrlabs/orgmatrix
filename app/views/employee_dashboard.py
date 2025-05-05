@@ -5,11 +5,13 @@ Includes employee dashboard and work hour logging functionality.
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
 
-from ..models import Person, TaskAssignment, WorkLog
+from ..models import Person, TaskAssignment
 from ..forms import WorkLogForm
 
+@login_required
 def employee_dashboard(request, pk):
     """View for displaying an employee's dashboard"""
     person = get_object_or_404(Person, pk=pk)
@@ -90,6 +92,7 @@ def employee_dashboard(request, pk):
     
     return render(request, 'app/employee_dashboard.html', context)
 
+@login_required
 def log_work_hours(request, pk):
     """View for logging work hours"""
     person = get_object_or_404(Person, pk=pk)

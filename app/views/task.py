@@ -2,20 +2,22 @@
 Task-related views for the OrgMatrix application.
 """
 
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.contrib import messages
 from django.views.generic import CreateView, UpdateView, DetailView, DeleteView
+from django.contrib.auth.decorators import login_required # Import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin # Import LoginRequiredMixin
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_protect
 import json
 
-from ..models import Task, Project, TaskMatch, TaskAssignment
+from ..models import Task, Project, TaskMatch
 from ..forms import TaskForm, TaskAssignmentInlineFormSet
 from .matching import compute_matches_for_task
 
-class TaskCreateView(CreateView):
+class TaskCreateView(LoginRequiredMixin, CreateView): # Add LoginRequiredMixin
     """View for creating a new task"""
     model = Task
     form_class = TaskForm
@@ -84,7 +86,7 @@ class TaskCreateView(CreateView):
                 messages.error(self.request, f"Error: {error}")
         return super().form_invalid(form)
 
-class TaskUpdateView(UpdateView):
+class TaskUpdateView(LoginRequiredMixin, UpdateView): # Add LoginRequiredMixin
     """View for editing a task"""
     model = Task
     form_class = TaskForm
@@ -136,7 +138,7 @@ class TaskUpdateView(UpdateView):
             # If the formset is invalid, re-render the form
             return self.form_invalid(form)
 
-class TaskDetailView(DetailView):
+class TaskDetailView(LoginRequiredMixin, DetailView): # Add LoginRequiredMixin
     """View for displaying task details and matches"""
     model = Task
     template_name = 'app/task_detail.html'
@@ -152,7 +154,7 @@ class TaskDetailView(DetailView):
         
         return context
 
-class TaskDeleteView(DeleteView):
+class TaskDeleteView(LoginRequiredMixin, DeleteView): # Add LoginRequiredMixin
     """View for deleting a task"""
     model = Task
     template_name = 'app/task_confirm_delete.html'
@@ -166,6 +168,7 @@ class TaskDeleteView(DeleteView):
         messages.success(request, f'Task "{task.title}" deleted successfully.')
         return super().delete(request, *args, **kwargs)
 
+@login_required # Add login_required decorator
 @require_POST
 @csrf_protect
 def update_task_status(request, task_id):

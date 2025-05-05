@@ -2,7 +2,7 @@
 Person-related views for the OrgMatrix application.
 """
 
-from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.urls import reverse, reverse_lazy
 from django.contrib import messages
 from django.db.models import Q
@@ -10,7 +10,7 @@ from django.views.generic import ListView, DetailView, UpdateView, DeleteView
 
 from ..models import Person, Match, Task, TaskMatch
 
-class PersonListView(ListView):
+class PersonListView(LoginRequiredMixin, ListView): # Add LoginRequiredMixin
     """View for listing all personnel profiles"""
     model = Person
     template_name = 'app/person_list.html'
@@ -32,7 +32,7 @@ class PersonListView(ListView):
             
         return queryset
 
-class PersonDetailView(DetailView):
+class PersonDetailView(LoginRequiredMixin, DetailView):
     """View for displaying a person's profile details"""
     model = Person
     template_name = 'app/person_detail.html'
@@ -52,7 +52,7 @@ class PersonDetailView(DetailView):
         
         return context
 
-class PersonUpdateView(UpdateView):
+class PersonUpdateView(LoginRequiredMixin, UpdateView):
     """View for editing a person's profile"""
     model = Person
     form_class = None  # Will be set below
@@ -72,7 +72,7 @@ class PersonUpdateView(UpdateView):
         from ..forms import PersonEditForm
         self.__class__.form_class = PersonEditForm
 
-class PersonDeleteView(DeleteView):
+class PersonDeleteView(LoginRequiredMixin, DeleteView):
     """View for deleting a person's profile"""
     model = Person
     success_url = reverse_lazy('person_list')

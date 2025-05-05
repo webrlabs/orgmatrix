@@ -11,33 +11,32 @@
                 <div class="card-body">
                     <form method="post">
                         {% csrf_token %}
-                        <div class="mb-3">
-                            <label for="id_username" class="form-label">Username</label>
-                            <input type="text" name="username" class="form-control" id="id_username" required>
-                            {% if form.username.errors %}
-                            <div class="text-danger">
-                                {{ form.username.errors }}
+                        
+                        {# Render non-field errors #}
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger">
+                                {% for error in form.non_field_errors %}
+                                    <p>{{ error }}</p>
+                                {% endfor %}
                             </div>
-                            {% endif %}
-                        </div>
-                        <div class="mb-3">
-                            <label for="id_password1" class="form-label">Password</label>
-                            <input type="password" name="password1" class="form-control" id="id_password1" required>
-                            {% if form.password1.errors %}
-                            <div class="text-danger">
-                                {{ form.password1.errors }}
+                        {% endif %}
+
+                        {# Render form fields using Django's template rendering #}
+                        {% for field in form %}
+                            <div class="mb-3">
+                                <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                                {{ field }} {# Renders the input widget #}
+                                {% if field.help_text %}
+                                    <div class="form-text text-muted">{{ field.help_text }}</div>
+                                {% endif %}
+                                {% if field.errors %}
+                                    <div class="text-danger">
+                                        {{ field.errors }}
+                                    </div>
+                                {% endif %}
                             </div>
-                            {% endif %}
-                        </div>
-                        <div class="mb-3">
-                            <label for="id_password2" class="form-label">Confirm Password</label>
-                            <input type="password" name="password2" class="form-control" id="id_password2" required>
-                            {% if form.password2.errors %}
-                            <div class="text-danger">
-                                {{ form.password2.errors }}
-                            </div>
-                            {% endif %}
-                        </div>
+                        {% endfor %}
+                        
                         <div class="d-grid">
                             <button type="submit" class="btn btn-primary">Register</button>
                         </div>

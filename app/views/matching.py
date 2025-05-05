@@ -5,6 +5,7 @@ These functions compute match scores between people and projects/tasks.
 
 from django.shortcuts import redirect
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 
 from ..models import Person, Project, Match, Task, TaskMatch
 
@@ -89,6 +90,7 @@ def compute_matches_for_task(task):
     
     return True
 
+@login_required
 def compute_all_matches(request):
     """
     Admin view to recompute all matches between people and projects and tasks.

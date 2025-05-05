@@ -2,9 +2,9 @@
 Project-related views for the OrgMatrix application.
 """
 
-from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
 from django.views.generic import ListView, DetailView, CreateView, UpdateView
 
@@ -12,7 +12,7 @@ from ..models import Project, Match, Task, Milestone, Deliverable
 from ..forms import ProjectForm
 from .matching import compute_matches_for_project
 
-class ProjectListView(ListView):
+class ProjectListView(LoginRequiredMixin, ListView):
     """View for listing all projects"""
     model = Project
     template_name = 'app/project_list.html'
@@ -33,7 +33,7 @@ class ProjectListView(ListView):
             
         return queryset
 
-class ProjectCreateView(CreateView):
+class ProjectCreateView(LoginRequiredMixin, CreateView):
     """View for creating a new project"""
     model = Project
     form_class = ProjectForm
@@ -51,7 +51,7 @@ class ProjectCreateView(CreateView):
         
         return response
 
-class ProjectDetailView(DetailView):
+class ProjectDetailView(LoginRequiredMixin, DetailView):
     """View for displaying project details and matches"""
     model = Project
     template_name = 'app/project_detail.html'
@@ -78,7 +78,7 @@ class ProjectDetailView(DetailView):
         
         return context
 
-class ProjectUpdateView(UpdateView):
+class ProjectUpdateView(LoginRequiredMixin, UpdateView):
     """View for editing a project"""
     model = Project
     form_class = ProjectForm

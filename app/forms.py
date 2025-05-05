@@ -1,4 +1,6 @@
 from django import forms
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.models import User
 from .models import (
     Person, Project, Task, Milestone, Deliverable, TaskAssignment, WorkLog,
     DocumentTag, Document, DocumentApproval
@@ -30,6 +32,23 @@ class ResumeUploadForm(forms.Form):
             if resume_file.size > 5 * 1024 * 1024:
                 raise forms.ValidationError('File size must be under 5MB.')
         return resume_file
+
+class UserRegistrationForm(UserCreationForm):
+    """Form for user registration with additional fields"""
+    email = forms.EmailField(required=True)
+    name = forms.CharField(max_length=255, required=True, label="Full Name")
+    
+    class Meta:
+        model = User
+        fields = ['username', 'name', 'email'] # Removed password fields, handled by UserCreationForm
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data['email']
+        # Note: UserCreationForm handles password saving
+        if commit:
+            user.save()
+        return user
 
 class ProjectForm(forms.ModelForm):
     """Form for creating and editing projects"""

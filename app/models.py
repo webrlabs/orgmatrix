@@ -6,6 +6,7 @@ from django.contrib.auth.models import User
 
 class Person(models.Model):
     """Model for storing personnel profiles"""
+    user = models.OneToOneField(User, on_delete=models.CASCADE, null=True, blank=True, related_name='profile')
     name = models.CharField(max_length=255)
     email = models.EmailField(unique=True)
     position = models.CharField(max_length=255, blank=True, null=True)  # Added position field

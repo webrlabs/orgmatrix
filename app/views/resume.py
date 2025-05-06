@@ -28,7 +28,6 @@ def upload_resume(request):
         form = ResumeUploadForm(request.POST, request.FILES)
         if form.is_valid():
             resume_file = request.FILES['resume_file']
-            use_llm = form.cleaned_data.get('use_llm', False)
             
             # Save file to a temporary location for processing
             with tempfile.NamedTemporaryFile(delete=False) as temp_file:
@@ -38,26 +37,25 @@ def upload_resume(request):
             
             try:
                 # Process resume using the chosen parser
-                if use_llm:
-                    # Assuming create_person_from_resume_llm returns a dictionary of data
-                    person_data = create_person_from_resume_llm(temp_file_path) 
-                    parser_type = "LLM-enhanced"
-                else:
-                    # Assuming create_person_from_resume returns a dictionary of data
-                    person_data = create_person_from_resume(temp_file_path)
-                    parser_type = "standard NLP"
+                # Assuming create_person_from_resume_llm returns a dictionary of data
+                person_data = create_person_from_resume_llm(temp_file_path) 
+                parser_type = "LLM-enhanced"
                 
                 # Delete the temporary file
                 os.unlink(temp_file_path)
                 
                 # Update the person object with extracted data and save the file reference
                 if person_data:
-                    person.name = person_data.get('name', person.name)
-                    # Ensure email isn't overwritten if already set from User model
-                    # person.email = person_data.get('email', person.email) 
-                    person.skills = person_data.get('skills', person.skills)
-                    person.education = person_data.get('education', person.education)
-                    person.experience = person_data.get('experience', person.experience)
+                    # Check if attributes exist on the person_data object before assigning
+                    if hasattr(person_data, 'name') and person_data.name:
+                        person.name = person_data.name
+                    if hasattr(person_data, 'skills') and person_data.skills:
+                        person.skills = person_data.skills
+                    if hasattr(person_data, 'education') and person_data.education:
+                        person.education = person_data.education
+                    if hasattr(person_data, 'experience') and person_data.experience:
+                        person.experience = person_data.experience
+                    
                     person.resume_file = resume_file # Save the actual file object
                     person.save()
                     

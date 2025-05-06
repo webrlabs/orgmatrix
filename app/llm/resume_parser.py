@@ -113,7 +113,7 @@ def process_resume_with_llm(file_path):
         
     return parser.parse_resume(resume_text)
 
-def create_person_from_resume_llm(file_path, resume_file):
+def create_person_from_resume_llm(file_path):
     """
     Create a Person object from a parsed resume using LLM
     """
@@ -131,7 +131,7 @@ def create_person_from_resume_llm(file_path, resume_file):
                 'skills': resume_data.get('skills', []),
                 'education': resume_data.get('education', ''),
                 'experience': resume_data.get('experience', ''),
-                'resume_file': resume_file
+                'resume_file': file_path
             }
         )
         

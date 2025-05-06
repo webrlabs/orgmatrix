@@ -114,7 +114,7 @@ def create_person_from_resume(file_path, resume_file):
         # Try to use the LLM parser first
         try:
             # Call the LLM parser
-            return create_person_from_resume_llm(file_path, resume_file)
+            return create_person_from_resume_llm(file_path)
         except Exception as llm_error:
             # If LLM parser fails, fall back to minimal parsing
             logger.error(f"LLM parser failed, using minimal parser: {llm_error}")

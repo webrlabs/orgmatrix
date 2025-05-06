@@ -150,3 +150,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home' # Redirect to home page after login
 LOGOUT_REDIRECT_URL = 'home' # Redirect to home page after logout
+
+# Email settings (for password reset)
+# In development, print emails to the console
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = 'webmaster@localhost' # Or your desired default sender

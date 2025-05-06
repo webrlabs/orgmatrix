@@ -14,13 +14,6 @@ class ResumeUploadForm(forms.Form):
         widget=forms.FileInput(attrs={'accept': 'application/pdf'}),
     )
     
-    use_llm = forms.BooleanField(
-        label='Use LLM for enhanced parsing',
-        help_text='Uses AI to extract more accurate information (requires API key)',
-        required=False,
-        initial=False,
-    )
-    
     def clean_resume_file(self):
         resume_file = self.cleaned_data.get('resume_file')
         if resume_file:

@@ -1,6 +1,8 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.urls import reverse
 
 from app.models import Person
 from app.forms import UserRegistrationForm
@@ -29,3 +31,19 @@ def register(request):
     else:
         form = UserRegistrationForm() # Use the new form
     return render(request, 'app/register.html', {'form': form})
+
+@login_required
+def profile_view(request):
+    """Redirects the logged-in user to their profile page."""
+    try:
+        # Assuming the related name on the User model for the Person link is 'profile'
+        person = request.user.profile 
+    except Person.DoesNotExist:
+        # Handle cases where a User might exist without a Person profile
+        # This could happen if registration process is interrupted or data inconsistency
+        messages.error(request, "Your profile could not be found. Please contact support.")
+        # Redirect to home or another appropriate page
+        return redirect('home') 
+        
+    # Redirect to the person_detail view using the person's ID
+    return redirect(reverse('person_detail', kwargs={'pk': person.pk}))

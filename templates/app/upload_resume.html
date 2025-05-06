@@ -28,16 +28,6 @@
                             </div>
                         {% endif %}
                     </div>
-
-                    <div class="mb-3 form-check">
-                        <input type="checkbox" class="form-check-input" id="{{ form.use_llm.id_for_label }}" name="{{ form.use_llm.html_name }}" {% if form.use_llm.value %}checked{% endif %}>
-                        <label class="form-check-label" for="{{ form.use_llm.id_for_label }}">
-                            {{ form.use_llm.label }}
-                        </label>
-                        <div class="form-text text-muted">
-                            {{ form.use_llm.help_text }}
-                        </div>
-                    </div>
                     
                     <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-primary">
@@ -54,26 +44,7 @@
             <div class="card-header bg-light">
                 About Resume Parsing
             </div>
-            <div class="card-body">
-                <p>
-                    Our system offers two parsing options:
-                </p>
-                
-                <div class="mb-3">
-                    <h5>Standard NLP Parser</h5>
-                    <p>
-                        Uses traditional Natural Language Processing techniques to extract information 
-                        from PDF resumes:
-                    </p>
-                    <ul>
-                        <li>Name and contact details</li>
-                        <li>Skills and technologies</li>
-                        <li>Education background</li>
-                        <li>Work experience</li>
-                    </ul>
-                    <p>Works well with clearly formatted resumes with standard section headings.</p>
-                </div>
-                
+            <div class="card-body">        
                 <div class="mb-3">
                     <h5>LLM-Enhanced Parser</h5>
                     <p>

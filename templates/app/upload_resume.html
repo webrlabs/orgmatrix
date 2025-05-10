@@ -9,8 +9,7 @@
     <div class="col-md-8">
         <div class="card">
             <div class="card-body">
-                <h2 class="card-title mb-4">Upload a Resume</h2>
-                
+                <h3 class="card-title mb-4">Upload a Resume</h3>
                 <form method="post" enctype="multipart/form-data">
                     {% csrf_token %}
                     
@@ -39,14 +38,11 @@
         </div>
     </div>
     
-    <div class="col-md-4">
+    <div class="col md-4">
         <div class="card">
-            <div class="card-header bg-light">
-                About Resume Parsing
-            </div>
-            <div class="card-body">        
-                <div class="mb-3">
-                    <h5>LLM-Enhanced Parser</h5>
+            <div class="card-body">
+                <h3 class="card-title">LLM-Enhanced Parser</h3>
+                <div class="card-text">
                     <p>
                         <strong>New!</strong> Uses advanced AI language models to better understand resume content:
                     </p>
@@ -56,10 +52,6 @@
                         <li>Works with varied resume formats</li>
                         <li>Understands implicit information</li>
                     </ul>
-                    <p>
-                        <small class="text-muted">Requires API keys to be configured in .env file. 
-                        See .env.example for configuration options.</small>
-                    </p>
                 </div>
                 
                 <div class="alert alert-info">

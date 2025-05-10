@@ -1,4 +1,5 @@
 from django import template
+from builtins import abs as _builtin_abs
 
 register = template.Library()
 
@@ -22,9 +23,9 @@ def dictsumattr(value, arg):
 def abs(value):
     """Return the absolute value of a number"""
     try:
-        return abs(int(value))
+        return _builtin_abs(int(value))
     except (ValueError, TypeError):
         try:
-            return abs(float(value))
+            return _builtin_abs(float(value))
         except (ValueError, TypeError):
             return value

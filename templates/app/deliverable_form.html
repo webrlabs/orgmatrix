@@ -9,10 +9,10 @@
 <div class="row">
     <div class="col-md-8">
         <div class="card">
-            <div class="card-header bg-primary text-white">
-                <strong>{% if form.instance.pk %}Edit Deliverable{% else %}New Deliverable{% endif %}</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>{% if form.instance.pk %}Edit Deliverable{% else %}New Deliverable{% endif %}</h3>
+                </div>
                 <form method="post">
                     {% csrf_token %}
                     
@@ -109,10 +109,10 @@
     
     <div class="col-md-4">
         <div class="card">
-            <div class="card-header bg-light">
-                <strong>Deliverable Information</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>Deliverable Information</h3>
+                </div>
                 <p>
                     {% if form.instance.pk %}
                         Update deliverable details to track project outputs.

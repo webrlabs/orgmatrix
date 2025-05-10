@@ -4,10 +4,6 @@
 
 {% block extra_css %}
 <style>
-    .task-card {
-        margin-bottom: 1rem;
-        cursor: grab;
-    }
     .task-card:active {
         cursor: grabbing;
     }
@@ -41,25 +37,8 @@
     .blocked-header {
         background-color: #dc3545;
     }
-    .dashboard-stats {
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
-        border-radius: 8px;
-        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-    }
     .stats-card {
         text-align: center;
-        background-color: #f8f9fa;
-        padding: 1rem;
-        border-radius: 6px;
-    }
-    .stats-number {
-        font-size: 2rem;
-        font-weight: bold;
-    }
-    .stats-label {
-        font-size: 0.9rem;
-        color: #6c757d;
     }
     .skill-gap {
         background-color: #ffddb0;
@@ -106,7 +85,7 @@
         });
         
         // Get the task ID that was being dragged
-        const taskId = event.dataTransfer.getData("text/plain");
+        const taskId = event.dataTransfer.setData("text/plain");
         
         // Get the source status (where it's coming from)
         const taskCard = document.getElementById(`task-${taskId}`);
@@ -248,11 +227,11 @@
     <div class="col-md-12">
         <div class="d-flex justify-content-between align-items-center">
             <div>
-                <span class="text-muted">Position: {{ person.position|default:"Not specified" }}</span>
+                <span>Position: {{ person.position|default:"Not specified" }}</span>
             </div>
             <div>
-                <a href="{% url 'person_detail' person.id %}" class="btn btn-outline-secondary btn-sm me-2">View Profile</a>
-                <a href="{% url 'log_work_hours' person.id %}" class="btn btn-primary btn-sm">Log Work Hours</a>
+                <a href="{% url 'person_detail' person.id %}" class="btn btn-secondary">View Profile</a>
+                <a href="{% url 'log_work_hours' person.id %}" class="btn btn-primary">Log Work Hours</a>
             </div>
         </div>
     </div>
@@ -261,27 +240,35 @@
 <!-- Dashboard Summary Stats -->
 <div class="row mb-4">
     <div class="col-md-3">
-        <div class="stats-card">
-            <div class="stats-number">{{ total_hours_allocated }}</div>
-            <div class="stats-label">HOURS ALLOCATED</div>
+        <div class="card stats-card">
+            <div class="card-body">
+                <h3 class="card-title">{{ total_hours_allocated }}</h3>
+                HOURS ALLOCATED
+            </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="stats-card">
-            <div class="stats-number">{{ total_hours_worked|floatformat:1 }}</div>
-            <div class="stats-label">HOURS WORKED</div>
+        <div class="card stats-card">
+            <div class="card-body">
+                <h3 class="card-title">{{ total_hours_worked|floatformat:1 }}</h3>
+                HOURS WORKED
+            </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="stats-card">
-            <div class="stats-number">{{ fte_percentage|floatformat:1 }}%</div>
-            <div class="stats-label">FTE EQUIVALENT</div>
+        <div class="card stats-card">
+            <div class="card-body">
+                <h3 class="card-title">{{ fte_percentage|floatformat:1 }}%</h3>
+                FTE EQUIVALENT
+            </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="stats-card">
-            <div class="stats-number">{{ task_completion_rate|floatformat:0 }}%</div>
-            <div class="stats-label">TASK COMPLETION RATE</div>
+        <div class="card stats-card">
+            <div class="card-body">
+                <h3 class="card-title">{{ task_completion_rate|floatformat:0 }}</h3>
+                TASK COMPLETION RATE
+            </div>
         </div>
     </div>
 </div>
@@ -291,13 +278,15 @@
 <div class="row mb-4">
     <div class="col-md-12">
         <div class="card">
-            <div class="card-header bg-warning text-dark">
-                <strong>Skill Gaps</strong> <small>(skills needed for current projects/tasks)</small>
-            </div>
             <div class="card-body">
-                {% for skill in skill_gaps %}
-                    <span class="skill-gap skill-badge">{{ skill }}</span>
-                {% endfor %}
+                 <h3 class="card-title">
+                    Skill Gaps
+                 </h3>
+                <div class="card-body">
+                    {% for skill in skill_gaps %}
+                        <span class="skill-gap skill-badge">{{ skill }}</span>
+                    {% endfor %}
+                </div>
             </div>
         </div>
     </div>
@@ -322,7 +311,7 @@
              ondragover="event.preventDefault();" 
              ondrop="drop(event, 'not_started')">
             {% for task_data in tasks_by_status.not_started %}
-                <div class="card task-card" id="task-{{ task_data.task.id }}" 
+                <div class="card" id="task-{{ task_data.task.id }}" 
                      draggable="true" 
                      ondragstart="drag(event, {{ task_data.task.id }})" 
                      data-task-id="{{ task_data.task.id }}"
@@ -362,7 +351,7 @@
              ondragover="event.preventDefault();" 
              ondrop="drop(event, 'in_progress')">
             {% for task_data in tasks_by_status.in_progress %}
-                <div class="card task-card" id="task-{{ task_data.task.id }}" 
+                <div class="card" id="task-{{ task_data.task.id }}" 
                      draggable="true" 
                      ondragstart="drag(event, {{ task_data.task.id }})" 
                      data-task-id="{{ task_data.task.id }}"
@@ -410,7 +399,7 @@
              ondragover="event.preventDefault();" 
              ondrop="drop(event, 'completed')">
             {% for task_data in tasks_by_status.completed %}
-                <div class="card task-card" id="task-{{ task_data.task.id }}" 
+                <div class="card" id="task-{{ task_data.task.id }}" 
                      draggable="true" 
                      ondragstart="drag(event, {{ task_data.task.id }})" 
                      data-task-id="{{ task_data.task.id }}"
@@ -450,7 +439,7 @@
              ondragover="event.preventDefault();" 
              ondrop="drop(event, 'blocked')">
             {% for task_data in tasks_by_status.blocked %}
-                <div class="card task-card" id="task-{{ task_data.task.id }}" 
+                <div class="card" id="task-{{ task_data.task.id }}" 
                      draggable="true" 
                      ondragstart="drag(event, {{ task_data.task.id }})" 
                      data-task-id="{{ task_data.task.id }}"

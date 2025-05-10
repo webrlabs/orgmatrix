@@ -90,7 +90,7 @@
     <div class="col-md-8">
         <div class="document-card card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">Document Details</h5>
+                <h3 class="mb-0 card-title">Document Details</h3>
                 <span class="status-badge status-{{ document.status }}">{{ document.get_status_display }}</span>
             </div>
             
@@ -104,7 +104,7 @@
                         </div>
                         <div class="col-sm-6">
                             <div class="dropdown">
-                                <button class="btn btn-outline-secondary dropdown-toggle w-100" type="button" id="actionDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                <button class="btn btn-secondary dropdown-toggle w-100" type="button" id="actionDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                                     Actions
                                 </button>
                                 <ul class="dropdown-menu w-100" aria-labelledby="actionDropdown">
@@ -312,7 +312,7 @@
     <div class="col-md-4">
         <div class="document-card card">
             <div class="card-header">
-                <h5 class="mb-0">File Preview</h5>
+                <h3 class="mb-0 card-title">File Preview</h3>
             </div>
             
             <div class="card-body">
@@ -361,7 +361,7 @@
         {% if related_documents %}
             <div class="document-card card">
                 <div class="card-header">
-                    <h5 class="mb-0">Related Documents</h5>
+                    <h3 class="mb-0 card-title">Related Documents</h3>
                 </div>
                 
                 <div class="card-body p-0">

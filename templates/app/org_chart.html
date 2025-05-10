@@ -79,13 +79,8 @@
 
 {% block content %}
 <div class="card">
-  <div class="card-header bg-light">
-    <strong>Company Structure</strong>
-  </div>
   <div class="card-body">
     {{ chart_data|json_script:"chart-data" }}
-    
-    <p>This chart shows the reporting structure of the personnel.</p>
     
     <!-- Error display -->
     <div id="error-display" class="alert alert-danger mb-3" style="display: none;">
@@ -93,7 +88,7 @@
     </div>
     
     <!-- Chart container -->
-    <div id="org_chart_div" style="width: 100%; height: 600px; border: 1px solid #ccc; padding: 10px;"></div>
+    <div id="org_chart_div" style="width: 100%; height: 600px; padding: 10px;"></div>
     
     <p class="text-muted mt-3">
       Click on a node to expand or collapse its subordinates. Hover over a node to see the person's name.

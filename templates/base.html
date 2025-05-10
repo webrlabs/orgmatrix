@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,34 +13,7 @@
     <script src="https://unpkg.com/htmx.org@1.9.2"></script>
     
     <!-- Custom CSS -->
-    <style>
-        .footer {
-            margin-top: 2rem;
-            padding: 1rem 0;
-            background-color: #f8f9fa;
-            text-align: center;
-        }
-        .skill-badge {
-            background-color: #e9ecef;
-            border-radius: 6px;
-            padding: 0.3rem 0.6rem;
-            margin: 0.2rem;
-            display: inline-block;
-        }
-        .match-score {
-            font-size: 1.2rem;
-            font-weight: bold;
-        }
-        .match-score-high {
-            color: #28a745;
-        }
-        .match-score-medium {
-            color: #fd7e14;
-        }
-        .match-score-low {
-            color: #dc3545;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static 'css/custom.css' %}">
     
     {% block extra_css %}{% endblock %}
     
@@ -48,7 +22,7 @@
 </head>
 <body>
     <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+    <nav class="navbar navbar-expand-lg navbar-dark mb-4"> <!-- Removed bg-primary -->
         <div class="container">
             <a class="navbar-brand" href="{% url 'home' %}">OrgMatrix</a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">

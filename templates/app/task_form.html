@@ -9,10 +9,10 @@
 <div class="row">
     <div class="col-md-8">
         <div class="card">
-            <div class="card-header bg-primary text-white">
-                <strong>{% if form.instance.pk %}Edit Task{% else %}New Task{% endif %}</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>{% if form.instance.pk %}Edit Task{% else %}New Task{% endif %}</h3>
+                </div>
                 <form method="post">
                     {% csrf_token %}
                     
@@ -194,10 +194,10 @@
     
     <div class="col-md-4">
         <div class="card">
-            <div class="card-header bg-light">
-                <strong>Task Information</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>Task Information</h3>
+                </div>
                 <p>
                     {% if form.instance.pk %}
                         Update task details to track progress accurately.

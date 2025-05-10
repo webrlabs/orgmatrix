@@ -10,13 +10,13 @@
     <div class="col-md-8">
         <!-- Basic Information -->
         <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
-                <div class="d-flex justify-content-between align-items-center">
-                    <span>Basic Information</span>
-                    <a href="{% url 'person_update' person.id %}" class="btn btn-sm btn-light">Edit</a>
-                </div>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span><h3>Information</h3></span>
+                        <a href="{% url 'person_update' person.id %}" class="btn btn-primary">Edit</a>
+                    </div>
+                </div>
                 <div class="mb-3">
                     <strong>Name:</strong> {{ person.name }}
                 </div>
@@ -51,10 +51,10 @@
         
         <!-- Education -->
         <div class="card mb-4">
-            <div class="card-header bg-light">
-                <strong>Education</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>Education</h3>
+                </div>
                 {% if person.education %}
                     <div class="education-text">
                         {{ person.education|linebreaks }}
@@ -67,10 +67,10 @@
         
         <!-- Work Experience -->
         <div class="card mb-4">
-            <div class="card-header bg-light">
-                <strong>Work Experience</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>Work Experience</h3>
+                </div>
                 {% if person.experience %}
                     <div class="experience-text">
                         {{ person.experience|linebreaks }}
@@ -85,10 +85,10 @@
     <div class="col-md-4">
         <!-- Profile Actions -->
         <div class="card mb-4">
-            <div class="card-header bg-light">
-                <strong>Actions</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>Actions</h3>
+                </div>
                 <div class="d-grid gap-2">
                     <a href="{% url 'employee_dashboard' person.id %}" class="btn btn-success">
                         View Dashboard
@@ -110,10 +110,10 @@
         
         <!-- Project Matches -->
         <div class="card mb-4">
-            <div class="card-header bg-light">
-                <strong>Project Matches</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>Project Matches</h3>
+                </div>
                 {% if project_matches %}
                     <div class="list-group">
                         {% for match in project_matches %}
@@ -148,10 +148,10 @@
         
         <!-- Task Matches -->
         <div class="card mb-4">
-            <div class="card-header bg-light">
-                <strong>Task Matches</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>Task Matches</h3>
+                </div>
                 {% if task_matches %}
                     <div class="list-group">
                         {% for match in task_matches %}
@@ -189,10 +189,10 @@
         
         <!-- Assigned Tasks -->
         <div class="card">
-            <div class="card-header bg-light">
-                <strong>Assigned Tasks</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>Assigned Tasks</h3>
+                </div>
                 {% if assigned_tasks %}
                     <div class="list-group">
                         {% for task in assigned_tasks %}

@@ -8,19 +8,14 @@
 <div class="row">
     <div class="col-md-8">
 <!-- Project Overview -->
-        <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
-                <div class="d-flex justify-content-between align-items-center">
-                    <span>Project Overview</span>
-                    <div>
-                        <a href="{% url 'project_update' project.id %}" class="btn btn-sm btn-light me-2">Edit</a>
-                        <a href="{% url 'project_gantt' project.id %}" class="btn btn-sm btn-light">Gantt Chart</a>
-                    </div>
-                </div>
-            </div>
+        <div class="card">
             <div class="card-body">
-                <div class="mb-3">
-                    <strong>Title:</strong> {{ project.title }}
+                <div class="d-flex justify-content-between align-items-center">
+                    <h3 class="card-title">Project Overview</h3>
+                    <div>
+                        <a href="{% url 'project_update' project.id %}" class="btn btn-primary">Edit</a>
+                        <a href="{% url 'project_gantt' project.id %}" class="btn btn-primary">Gantt Chart</a>
+                    </div>
                 </div>
                 <div class="mb-3">
                     <strong>Description:</strong>
@@ -49,20 +44,18 @@
 
         <!-- Project Timeline Management -->
         <div class="card mb-4">
-            <div class="card-header bg-light">
-                <strong>Project Timeline</strong>
-            </div>
             <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="card-title">Project Timeline</h3>
+                </div>
                 <div class="row mb-3">
                     <div class="col-md-6">
                         <div class="card h-100">
-                            <div class="card-header bg-light">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <strong>Tasks</strong>
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h5 class="card-title">Tasks</h5>
                                     <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-sm btn-primary">Add Task</a>
                                 </div>
-                            </div>
-                            <div class="card-body">
                                 {% if tasks %}
                                     <div class="list-group">
                                         {% for task in tasks|slice:":3" %}
@@ -114,16 +107,14 @@
                     </div>
                     <div class="col-md-6">
                         <div class="card h-100">
-                            <div class="card-header bg-light">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <strong>Milestones & Deliverables</strong>
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h5 class="card-title">Milestones & Deliverables</h5>
                                     <div>
                                         <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-sm btn-primary me-1">Milestone</a>
                                         <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-sm btn-primary">Deliverable</a>
                                     </div>
                                 </div>
-                            </div>
-                            <div class="card-body">
                                 {% if milestones or deliverables %}
                                     <div class="list-group">
                                         {% for milestone in milestones|slice:":2" %}
@@ -188,15 +179,13 @@
         
         <!-- Project Documents -->
         <div class="card mb-4">
-            <div class="card-header bg-light">
-                <div class="d-flex justify-content-between align-items-center">
-                    <strong>Project Documents</strong>
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="card-title">Project Documents</h3>
                     <a href="{% url 'document_create_for_project' project_id=project.id %}" class="btn btn-sm btn-primary">
                         Upload Document
                     </a>
                 </div>
-            </div>
-            <div class="card-body">
                 {% if project.documents.exists %}
                     <div class="table-responsive">
                         <table class="table table-hover">
@@ -264,10 +253,10 @@
         
         <!-- Personnel Matches -->
         <div class="card">
-            <div class="card-header bg-light">
-                <strong>Top Personnel Matches</strong>
-            </div>
             <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="card-title">Top Personnel Matches</h3>
+                </div>
                 {% if matches %}
                     <div class="table-responsive">
                         <table class="table table-hover">
@@ -326,10 +315,10 @@
     <div class="col-md-4">
         <!-- Project Actions -->
         <div class="card mb-4">
-            <div class="card-header bg-light">
-                <strong>Actions</strong>
-            </div>
             <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="card-title">Actions</h3>
+                </div>
                 <div class="d-grid gap-2">
                     <a href="{% url 'project_update' project.id %}" class="btn btn-primary">
                         Edit Project
@@ -349,10 +338,10 @@
         
         <!-- Matching Info -->
         <div class="card">
-            <div class="card-header bg-light">
-                <strong>Matching Information</strong>
-            </div>
             <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="card-title">Matching Information</h3>
+                </div>
                 <p>
                     Personnel are matched based on skill overlap with project requirements.
                 </p>

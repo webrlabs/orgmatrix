@@ -1,0 +1,333 @@
+body {
+    /* Dark background gradient */
+    background: linear-gradient(to bottom right, #3a1c71, #d76d77, #ffaf7b);
+    background-attachment: fixed; /* Keep gradient fixed during scroll */
+    color: #f8f9fa; /* Light default text color for contrast */
+    min-height: 100vh; /* Ensure gradient covers full height */
+}
+
+.footer {
+    margin-top: 2rem;
+    padding: 1rem 0;
+    background-color: #f8f9fa00;
+    text-align: center;
+    color: #212529; /* Dark text color for footer */
+}
+.footer a {
+    color: #0d6efd; /* Standard link color for footer */
+}
+.skill-badge {
+    background-color: #e9ecef; /* Light background for badges */
+    color: #212529; /* Dark text for badges */
+    border-radius: 6px;
+    padding: 0.3rem 0.6rem;
+    margin: 0.2rem;
+    display: inline-block;
+}
+.match-score {
+    font-size: 1.2rem;
+    font-weight: bold;
+}
+.match-score-high {
+    color: #28a745;
+}
+.match-score-medium {
+    color: #fd7e14;
+}
+.match-score-low {
+    color: #dc3545;
+}
+
+/* Glassmorphism Style */
+.glassmorphic, .card { /* Apply directly to cards for broad effect */
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 16px;
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    padding: 20px;
+    color: #ffffff;
+    margin-bottom: 1.5rem; /* Add some spacing between cards */
+}
+
+/* Adjust card body/header/footer if needed */
+.card-body, .card-header, .card-footer {
+    background: transparent; /* Ensure card sections don't override glass effect */
+    color: inherit; /* Inherit light text color */
+}
+
+.card .card-title {
+    color: #f8f9fa; /* Ensure card titles are light for glassmorphic cards */
+    margin-bottom: 0.75rem;
+}
+
+.card .card-text {
+    color: #e9ecef; /* Slightly dimmer light color for card text for better hierarchy */
+}
+
+/* Ensure links inside general glassmorphic cards are visible */
+.card a { /* Apply to all links inside cards initially */
+    color: #a0d8f8; /* Light blue for links */
+}
+.card a:hover {
+    color: #ffffff;
+}
+
+/* Specific styles for cards that *explicitly* use .bg-light (e.g., "About OrgMatrix" card header) */
+/* This ensures that if .bg-light is used elsewhere, it still has contrasting text. */
+.card .bg-light, div.bg-light { /* More specific selector for elements with bg-light */
+    background-color: rgba(255, 255, 255, 0.8) !important; /* Make it a bit more opaque if needed */
+    color: #212529 !important; /* Dark text for light backgrounds */
+}
+.card .bg-light .card-title, div.bg-light .card-title, .card-header.bg-light { /* For titles within .bg-light sections or .bg-light headers */
+    color: #212529 !important;
+}
+.card .bg-light .card-text, div.bg-light .card-text {
+    color: #495057 !important;
+}
+.card .bg-light a, div.bg-light a {
+    color: #0d6efd !important;
+}
+.card .bg-light a:hover, div.bg-light a:hover {
+    color: #0a58ca !important;
+}
+
+
+/* Adjust navbar for better fit with the theme */
+.navbar {
+    background: rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    z-index: 1030; /* Ensure navbar context is high */
+}
+
+/* Ensure dropdown menus appear above other elements */
+.dropdown-menu {
+    background-color: rgba(50, 50, 50, 0.8); /* Slightly dark, semi-transparent dropdown */
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    z-index: 1050; /* Higher z-index to appear above cards */
+}
+.dropdown-item {
+    color: #f8f9fa; /* Light text for dropdown items */
+}
+.dropdown-item:hover, .dropdown-item:focus {
+    background-color: rgba(255, 255, 255, 0.2); /* Highlight on hover/focus */
+    color: #ffffff;
+}
+.dropdown-divider {
+    border-top: 1px solid rgba(255, 255, 255, 0.2); /* Lighter divider */
+}
+
+
+/* Adjust container background if needed, or make specific sections glassmorphic */
+/* Example: Make main content area slightly less transparent if needed */
+/* .main-content-area { background: rgba(0, 0, 0, 0.2); border-radius: 10px; padding: 20px; } */
+
+/* Ensure form inputs are styled appropriately */
+.form-control {
+    background-color: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f8f9fa;
+}
+.form-control::placeholder {
+    color: #adb5bd;
+}
+.form-control:focus {
+    background-color: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #f8f9fa;
+    box-shadow: none; /* Remove default Bootstrap focus shadow */
+}
+.form-label {
+    color: #f8f9fa; /* Ensure labels are light */
+}
+
+/* Base button */
+.btn {
+  display: inline-block;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 10px;
+  font-weight: bold;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+}
+
+/* Primary pink (default action) */
+.btn-primary {
+  background: rgba(255, 105, 180, 0.25);
+}
+.btn-primary:hover,
+.btn-primary:focus {
+  background: rgba(255, 105, 180, 0.45);
+  box-shadow: 0 0 10px rgba(255, 105, 180, 0.4);
+}
+
+/* Secondary gray (supporting actions) */
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.1);
+}
+.btn-secondary:hover,
+.btn-secondary:focus {
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+}
+
+/* Optional: Danger variant */
+.btn-danger {
+  background: rgba(255, 60, 60, 0.2);
+}
+.btn-danger:hover,
+.btn-danger:focus {
+  background: rgba(255, 60, 60, 0.4);
+  box-shadow: 0 0 10px rgba(255, 60, 60, 0.3);
+}
+
+/* Adjust alerts */
+.alert {
+    background-color: rgba(0, 0, 0, 0.4); /* Darker background for alerts */
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f8f9fa;
+}
+.alert-success { background-color: rgba(40, 167, 69, 0.5); }
+.alert-danger { background-color: rgba(220, 53, 69, 0.5); }
+.alert-warning { background-color: rgba(255, 193, 7, 0.5); }
+.alert-info { background-color: rgba(23, 162, 184, 0.5); }
+
+/* Table Styles */
+.table {
+    color: #f8f9fa; /* Light text for tables */
+    /* The table itself might be inside a card, so its own background can be transparent */
+}
+.table th,
+.table td {
+    background-color: transparent; /* Cells transparent by default */
+    border-color: rgba(255, 255, 255, 0.2); /* Light border for cells */
+    vertical-align: middle;
+}
+.table thead th {
+    background-color: rgba(255, 255, 255, 0.1); /* Slightly opaque header */
+    color: #f8f9fa;
+    border-bottom-width: 2px; /* Stronger border for header bottom */
+}
+.table-striped > tbody > tr:nth-of-type(odd) > * {
+    background-color: rgba(255, 255, 255, 0.05); /* Very subtle striping */
+    color: #f8f9fa;
+}
+.table-hover > tbody > tr:hover > * {
+    background-color: rgba(255, 255, 255, 0.15); /* Hover effect */
+    color: #f8f9fa;
+}
+.table a {
+    color: #a0d8f8; /* Light blue for links in tables */
+}
+.table a:hover {
+    color: #ffffff;
+}
+
+/* If a table is directly on the page (not in a card), it might need its own glassmorphic container */
+/* For example, if you have <table class="table glassmorphic-table"> */
+.glassmorphic-table {
+     background: rgba(60, 30, 90, 0.25);
+     backdrop-filter: blur(10px);
+     -webkit-backdrop-filter: blur(10px);
+     border-radius: 15px;
+     border: 1px solid rgba(255, 255, 255, 0.2);
+     padding: 1rem; /* Add padding if table is standalone glassmorphic element */
+}
+
+/* Styling for list-group-items within .card to match the dark theme */
+.card .list-group-item {
+    background-color: transparent; /* Make list items transparent */
+    border-color: rgba(255, 255, 255, 0.125); /* Light border for separation */
+    color: #f8f9fa; /* Light text color for items */
+    padding-top: 0.5rem; /* Add some top padding */
+    padding-bottom: 0.5rem; /* Add some bottom padding */
+    margin-bottom: 0.25rem; /* Small margin between items */
+    border-radius: 0.25rem; /* Optional: slight rounding of item corners */
+}
+
+.card .list-group-item:last-child {
+    margin-bottom: 0; /* No margin for the last item */
+}
+
+.card .list-group-item-action:hover,
+.card .list-group-item-action:focus {
+    background-color: rgba(255, 255, 255, 0.1); /* Subtle hover/focus effect */
+    color: #ffffff; /* Ensure text remains light on hover/focus */
+}
+
+/* Ensure text elements within these list items are light */
+.card .list-group-item h1,
+.card .list-group-item h2,
+.card .list-group-item h3,
+.card .list-group-item h4,
+.card .list-group-item h5,
+.card .list-group-item h6,
+.card .list-group-item p,
+.card .list-group-item div,
+.card .list-group-item small { /* Target small as well for dates, assigned to etc. */
+    color: #f8f9fa !important; /* Force light text color */
+}
+
+/* Ensure links within these list items are styled for dark background */
+.card .list-group-item a:not(.btn) {
+    color: #a0d8f8 !important; /* Light blue for links, consistent with other card links */
+}
+.card .list-group-item a:not(.btn):hover {
+    color: #ffffff !important; /* White on hover */
+}
+
+/* Style for .text-muted within these list items */
+.card .list-group-item .text-muted {
+    color: #adb5bd !important; /* Lighter muted color for dark background */
+}
+
+/* Skill badges inside these list items (already styled globally, but ensure contrast if needed) */
+.card .list-group-item .skill-badge {
+    background-color: rgba(255, 255, 255, 0.15); /* Slightly transparent white */
+    color: #f8f9fa; /* Light text */
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* Status badges (bg-primary, bg-secondary etc.) inside these list items */
+/* These are Bootstrap classes, ensure they remain visible */
+.card .list-group-item .badge.bg-secondary {
+    background-color: #6c757d !important; /* Keep original Bootstrap colors */
+    color: #fff !important;
+}
+.card .list-group-item .badge.bg-primary {
+    background-color: #0d6efd !important;
+    color: #fff !important;
+}
+.card .list-group-item .badge.bg-success {
+    background-color: #198754 !important;
+    color: #fff !important;
+}
+.card .list-group-item .badge.bg-danger {
+    background-color: #dc3545 !important;
+    color: #fff !important;
+}
+.card .list-group-item .badge.bg-warning { /* For text-dark badges */
+    background-color: #ffc107 !important; 
+    color: #000 !important; /* Keep dark text for yellow warning */
+}
+
+/* Specific overrides for status text like '✓ Completed' or '⚠️ Overdue' */
+.card .list-group-item small.text-success,
+.card .list-group-item span.text-success {
+    color: #28a745 !important; /* Brighter success green */
+}
+.card .list-group-item small.text-danger,
+.card .list-group-item span.text-danger {
+    color: #dc3545 !important; /* Standard danger red */
+}

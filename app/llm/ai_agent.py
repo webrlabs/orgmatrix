@@ -471,17 +471,32 @@ async def assign_person_to_task(
 
 
 # Helper function to run the agent
-async def run_agent_query(query, user_id=None):
+async def run_agent_query(query, chat_history=None, user_id=None):
     """
     Run a query through the agent.
     
     Args:
         query: The user query to process
+        chat_history: Optional list of previous messages 
+                     (e.g., [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}])
         user_id: Optional user ID for context
     
     Returns:
         Agent response
     """
     deps = OrgMatrixDependencies(user_id=user_id)
-    result = await org_matrix_agent.run(query, deps=deps)
+    
+    # Format chat history if provided
+    full_prompt = query
+    if chat_history and isinstance(chat_history, list) and len(chat_history) > 0:
+        history_text = ""
+        for message in chat_history:
+            role = message.get("role", "user")
+            content = message.get("content", "")
+            history_text += f"{role.capitalize()}: {content}\n\n"
+        
+        # Append the current query with clear separator
+        full_prompt = f"{history_text}User: {query}"
+    
+    result = await org_matrix_agent.run(full_prompt, deps=deps)
     return result.output

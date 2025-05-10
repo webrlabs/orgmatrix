@@ -55,6 +55,8 @@ def process_chat_message(request):
     """
     Process a chat message sent to the AI Agent and return the response.
     This is now a synchronous view that runs the agent in a separate thread.
+    
+    Maintains chat history in the user's session to provide context for the AI.
     """
     try:
         data = json.loads(request.body)
@@ -69,8 +71,32 @@ def process_chat_message(request):
         # Get the user ID for context
         user_id = request.user.id if request.user.is_authenticated else None
         
-        # Process the message through our agent in a separate thread with its own event loop
-        response = run_async_in_thread(run_agent_query, user_message, user_id=user_id)
+        # Retrieve chat history from session or initialize if not present
+        if 'chat_history' not in request.session:
+            request.session['chat_history'] = []
+        
+        chat_history = request.session['chat_history']
+        
+        # Process the message through our agent with chat history
+        response = run_async_in_thread(
+            run_agent_query, 
+            user_message, 
+            chat_history=chat_history,
+            user_id=user_id
+        )
+        
+        # Add the current exchange to the chat history
+        chat_history.append({"role": "user", "content": user_message})
+        chat_history.append({"role": "assistant", "content": response.message})
+        
+        # Save updated chat history to session
+        # Limit history length to prevent session bloat (adjust as needed)
+        max_history_length = 20  # 10 exchanges (user + assistant)
+        if len(chat_history) > max_history_length:
+            chat_history = chat_history[-max_history_length:]
+        
+        request.session['chat_history'] = chat_history
+        request.session.modified = True
         
         return JsonResponse({
             'success': True,

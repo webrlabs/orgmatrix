@@ -61,10 +61,47 @@ async def test_agent_queries():
         print(f"Data: {response.data}")
 
 
+async def test_conversation_with_history():
+    """Test a conversation that maintains history context."""
+    
+    print("\n" + "=" * 80)
+    print("Testing Conversation with History")
+    print("=" * 80)
+    
+    # Initialize an empty chat history
+    chat_history = []
+    
+    # First message in conversation
+    print("\nUser: Tell me about the projects in the system")
+    response1 = await run_agent_query("Tell me about the projects in the system", chat_history=chat_history)
+    print(f"Assistant: {response1.message}")
+    
+    # Update chat history
+    chat_history.append({"role": "user", "content": "Tell me about the projects in the system"})
+    chat_history.append({"role": "assistant", "content": response1.message})
+    
+    # Second message that refers to the first conversation
+    print("\nUser: Which one has the earliest deadline?")
+    response2 = await run_agent_query("Which one has the earliest deadline?", chat_history=chat_history)
+    print(f"Assistant: {response2.message}")
+    
+    # Update chat history
+    chat_history.append({"role": "user", "content": "Which one has the earliest deadline?"})
+    chat_history.append({"role": "assistant", "content": response2.message})
+    
+    # Third message that builds on the conversation
+    print("\nUser: Who is working on that project?")
+    response3 = await run_agent_query("Who is working on that project?", chat_history=chat_history)
+    print(f"Assistant: {response3.message}")
+
+
 if __name__ == "__main__":
     print("Starting AI agent tests...")
     
     # Run the async tests
     asyncio.run(test_agent_queries())
     
-    print("\nTests completed.")
+    # Run conversation with history test
+    asyncio.run(test_conversation_with_history())
+    
+    print("\nAll tests completed.")

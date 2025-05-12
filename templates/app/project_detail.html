@@ -42,138 +42,121 @@
             </div>
         </div>
 
-        <!-- Project Timeline Management -->
+        <!-- Project Milestones & Deliverables -->
         <div class="card mb-4">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="card-title">Project Timeline</h3>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-6">
-                        <div class="card h-100">
-                            <div class="card-body">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h5 class="card-title">Tasks</h5>
-                                    <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-sm btn-primary">Add Task</a>
-                                </div>
-                                {% if tasks %}
-                                    <div class="list-group">
-                                        {% for task in tasks|slice:":3" %}
-                                            <a href="{% url 'task_detail' task.id %}" class="list-group-item list-group-item-action flex-column align-items-start">
-                                                <div class="d-flex w-100 justify-content-between">
-                                                    <h6 class="mb-1">{{ task.title }}</h6>
-                                                    <small class="text-muted">
-                                                        {% if task.status == 'not_started' %}
-                                                            <span class="badge bg-secondary">Not Started</span>
-                                                        {% elif task.status == 'in_progress' %}
-                                                            <span class="badge bg-primary">In Progress</span>
-                                                        {% elif task.status == 'completed' %}
-                                                            <span class="badge bg-success">Completed</span>
-                                                        {% elif task.status == 'blocked' %}
-                                                            <span class="badge bg-danger">Blocked</span>
-                                                        {% endif %}
-                                                    </small>
-                                                </div>
-                                                <p class="mb-1 small">{{ task.start_date|date:"M j" }} - {{ task.end_date|date:"M j, Y" }}</p>
-                                                {% if task.assigned_to %}
-                                                    <small>Assigned to: {{ task.assigned_to.name }}</small>
-                                                {% endif %}
-                                                {% if task.required_skills %}
-                                                    <div class="mt-1">
-                                                        {% for skill in task.required_skills|slice:":2" %}
-                                                            <span class="skill-badge small">{{ skill }}</span>
-                                                        {% endfor %}
-                                                        {% if task.required_skills|length > 2 %}
-                                                            <small class="text-muted">+{{ task.required_skills|length|add:"-2" }} more</small>
-                                                        {% endif %}
-                                                    </div>
-                                                {% endif %}
-                                            </a>
-                                        {% endfor %}
-                                    </div>
-                                    {% if tasks.count > 3 %}
-                                        <div class="text-center mt-2">
-                                            <a href="{% url 'project_gantt' project.id %}#tasks" class="btn btn-sm btn-outline-primary">View All Tasks</a>
-                                        </div>
-                                    {% endif %}
-                                {% else %}
-                                    <p class="text-center">No tasks defined yet.</p>
-                                    <p class="text-center">
-                                        <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-primary">Add First Task</a>
-                                    </p>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card h-100">
-                            <div class="card-body">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h5 class="card-title">Milestones & Deliverables</h5>
-                                    <div>
-                                        <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-sm btn-primary me-1">Milestone</a>
-                                        <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-sm btn-primary">Deliverable</a>
-                                    </div>
-                                </div>
-                                {% if milestones or deliverables %}
-                                    <div class="list-group">
-                                        {% for milestone in milestones|slice:":2" %}
-                                            <div class="list-group-item list-group-item-action flex-column align-items-start">
-                                                <div class="d-flex w-100 justify-content-between">
-                                                    <h6 class="mb-1">
-                                                        <span class="badge bg-danger">Milestone</span>
-                                                        {{ milestone.title }}
-                                                    </h6>
-                                                    <small class="text-muted">{{ milestone.date|date:"M j, Y" }}</small>
-                                                </div>
-                                                {% if milestone.completed %}
-                                                    <small class="text-success">✓ Completed</small>
-                                                {% elif milestone.is_overdue %}
-                                                    <small class="text-danger">⚠️ Overdue</small>
-                                                {% endif %}
-                                            </div>
-                                        {% endfor %}
-                                        
-                                        {% for deliverable in deliverables|slice:":2" %}
-                                            <div class="list-group-item list-group-item-action flex-column align-items-start">
-                                                <div class="d-flex w-100 justify-content-between">
-                                                    <h6 class="mb-1">
-                                                        <span class="badge bg-success">Deliverable</span>
-                                                        {{ deliverable.title }}
-                                                    </h6>
-                                                    <small class="text-muted">Due: {{ deliverable.due_date|date:"M j, Y" }}</small>
-                                                </div>
-                                                {% if deliverable.delivered %}
-                                                    <small class="text-success">✓ Delivered</small>
-                                                {% elif deliverable.is_overdue %}
-                                                    <small class="text-danger">⚠️ Overdue</small>
-                                                {% endif %}
-                                            </div>
-                                        {% endfor %}
-                                    </div>
-                                    
-                                    {% if milestones.count > 2 or deliverables.count > 2 %}
-                                        <div class="text-center mt-2">
-                                            <a href="{% url 'project_gantt' project.id %}" class="btn btn-sm btn-outline-primary">View All</a>
-                                        </div>
-                                    {% endif %}
-                                {% else %}
-                                    <p class="text-center">No milestones or deliverables defined yet.</p>
-                                    <div class="text-center">
-                                        <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-primary me-2">Add Milestone</a>
-                                        <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-primary">Add Deliverable</a>
-                                    </div>
-                                {% endif %}
-                            </div>
-                        </div>
+                    <h3 class="card-title">Milestones & Deliverables</h3>
+                    <div>
+                        <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-sm btn-primary me-1">Milestone</a>
+                        <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-sm btn-primary">Deliverable</a>
                     </div>
                 </div>
-                
-                <div class="text-center">
-                    <a href="{% url 'project_gantt' project.id %}" class="btn btn-primary">
-                        <i class="fas fa-chart-gantt"></i> View Full Gantt Chart
-                    </a>
+                {% if milestones or deliverables %}
+                    <div class="list-group">
+                        {% for milestone in milestones|slice:":2" %}
+                            <div class="list-group-item list-group-item-action flex-column align-items-start">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h6 class="mb-1">
+                                        <span class="badge bg-danger">Milestone</span>
+                                        {{ milestone.title }}
+                                    </h6>
+                                    <small class="text-muted">{{ milestone.date|date:"M j, Y" }}</small>
+                                </div>
+                                {% if milestone.completed %}
+                                    <small class="text-success">✓ Completed</small>
+                                {% elif milestone.is_overdue %}
+                                    <small class="text-danger">⚠️ Overdue</small>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                        
+                        {% for deliverable in deliverables|slice:":2" %}
+                            <div class="list-group-item list-group-item-action flex-column align-items-start">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h6 class="mb-1">
+                                        <span class="badge bg-success">Deliverable</span>
+                                        {{ deliverable.title }}
+                                    </h6>
+                                    <small class="text-muted">Due: {{ deliverable.due_date|date:"M j, Y" }}</small>
+                                </div>
+                                {% if deliverable.delivered %}
+                                    <small class="text-success">✓ Delivered</small>
+                                {% elif deliverable.is_overdue %}
+                                    <small class="text-danger">⚠️ Overdue</small>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                    
+                    {% if milestones.count > 2 or deliverables.count > 2 %}
+                        <div class="text-center mt-2">
+                            <a href="{% url 'project_gantt' project.id %}" class="btn btn-sm btn-outline-primary">View All</a>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <p class="text-center">No milestones or deliverables defined yet.</p>
+                    <div class="text-center">
+                        <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-primary me-2">Add Milestone</a>
+                        <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-primary">Add Deliverable</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Project Tasks -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="card-title">Tasks</h3>
+                    <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-sm btn-primary">Add Task</a>
                 </div>
+                {% if tasks %}
+                    <div class="list-group">
+                        {% for task in tasks|slice:":3" %}
+                            <a href="{% url 'task_detail' task.id %}" class="list-group-item list-group-item-action flex-column align-items-start">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h6 class="mb-1">{{ task.title }}</h6>
+                                    <small class="text-muted">
+                                        {% if task.status == 'not_started' %}
+                                            <span class="badge bg-secondary">Not Started</span>
+                                        {% elif task.status == 'in_progress' %}
+                                            <span class="badge bg-primary">In Progress</span>
+                                        {% elif task.status == 'completed' %}
+                                            <span class="badge bg-success">Completed</span>
+                                        {% elif task.status == 'blocked' %}
+                                            <span class="badge bg-danger">Blocked</span>
+                                        {% endif %}
+                                    </small>
+                                </div>
+                                <p class="mb-1 small">{{ task.start_date|date:"M j" }} - {{ task.end_date|date:"M j, Y" }}</p>
+                                {% if task.assigned_to %}
+                                    <small>Assigned to: {{ task.assigned_to.name }}</small>
+                                {% endif %}
+                                {% if task.required_skills %}
+                                    <div class="mt-1">
+                                        {% for skill in task.required_skills|slice:":2" %}
+                                            <span class="skill-badge small">{{ skill }}</span>
+                                        {% endfor %}
+                                        {% if task.required_skills|length > 2 %}
+                                            <small class="text-muted">+{{ task.required_skills|length|add:"-2" }} more</small>
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                            </a>
+                        {% endfor %}
+                    </div>
+                    {% if tasks.count > 3 %}
+                        <div class="text-center mt-2">
+                            <a href="{% url 'project_gantt' project.id %}#tasks" class="btn btn-sm btn-outline-primary">View All Tasks</a>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <p class="text-center">No tasks defined yet.</p>
+                    <p class="text-center">
+                        <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-primary">Add First Task</a>
+                    </p>
+                {% endif %}
             </div>
         </div>
         
@@ -250,9 +233,9 @@
                 {% endif %}
             </div>
         </div>
-        
+
         <!-- Personnel Matches -->
-        <div class="card">
+        <div class="card mb-4">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h3 class="card-title">Top Personnel Matches</h3>

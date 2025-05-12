@@ -92,7 +92,7 @@
                                         <tr class="formset-row {% if assignment_form.instance.pk %}has-instance{% else %}no-instance{% endif %}">
                                             <td>
                                                 {{ assignment_form.id }}
-                                                {{ assignment_form.person|addclass:'form-select' }}
+                                                {{ assignment_form.person }} {# Removed |addclass:'form-select' #}
                                                 {% if assignment_form.person.errors %}
                                                     <div class="alert alert-danger mt-2">
                                                         {{ assignment_form.person.errors }}
@@ -292,6 +292,11 @@
             
             formsetContainer.appendChild(newRow);
             updateFormIndices();
+
+            // Initialize Select2 for the new row's person select
+            if (window.initializeSelect2ForElement) {
+                window.initializeSelect2ForElement($(newRow).find('.select2-fuzzy'));
+            }
         });
         
         // Handle deletion via checkboxes

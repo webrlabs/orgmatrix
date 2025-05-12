@@ -331,3 +331,79 @@ body {
 .card .list-group-item span.text-danger {
     color: #dc3545 !important; /* Standard danger red */
 }
+
+/* --- Select2 Glassmorphism Styles --- */
+
+/* Style the main Select2 selection box like a form-control */
+.select2-container--bootstrap-5 .select2-selection {
+    background-color: rgba(255, 255, 255, 0.1) !important; /* Override theme */
+    border: 1px solid rgba(255, 255, 255, 0.2) !important; /* Override theme */
+    color: #f8f9fa !important; /* Ensure text is light */
+    /* Use default theme radius, padding, height */
+    box-shadow: none !important; /* Remove theme's box-shadow */
+}
+
+/* Style the text inside the selection box */
+.select2-container--bootstrap-5 .select2-selection .select2-selection__rendered {
+    color: #f8f9fa !important;
+}
+/* Style the placeholder text */
+.select2-container--bootstrap-5 .select2-selection .select2-selection__placeholder {
+    color: #adb5bd !important; /* Match form-control placeholder */
+}
+
+/* Style the dropdown arrow */
+.select2-container--bootstrap-5 .select2-selection .select2-selection__arrow b {
+    border-color: #f8f9fa transparent transparent transparent !important; /* Light arrow */
+}
+.select2-container--bootstrap-5.select2-container--open .select2-selection .select2-selection__arrow b {
+    border-color: transparent transparent #f8f9fa transparent !important; /* Light arrow when open */
+}
+
+/* Style the dropdown container */
+.select2-container--bootstrap-5 .select2-dropdown {
+    background-color: rgba(50, 50, 50, 0.85) !important; /* Match dropdown-menu, slightly more opaque */
+    backdrop-filter: blur(5px) !important;
+    -webkit-backdrop-filter: blur(5px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: .375rem !important; /* Match Bootstrap dropdown radius */
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1) !important; /* Match card shadow */
+    color: #f8f9fa !important;
+}
+
+/* Style the search box within the dropdown */
+.select2-container--bootstrap-5 .select2-dropdown .select2-search__field {
+    background-color: rgba(255, 255, 255, 0.1) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    color: #f8f9fa !important;
+    border-radius: .375rem !important;
+}
+.select2-container--bootstrap-5 .select2-dropdown .select2-search__field::placeholder {
+    color: #adb5bd !important;
+}
+
+/* Style the result items */
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__option {
+    color: #f8f9fa !important;
+    padding: .5rem .75rem !important; /* Adjust padding if needed */
+}
+
+/* Style highlighted/selected result item */
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__option--highlighted {
+    background-color: rgba(255, 255, 255, 0.2) !important;
+    color: #ffffff !important;
+}
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__option[aria-selected=true] {
+    background-color: rgba(255, 255, 255, 0.15) !important; /* Slightly different background for selected */
+    color: #ffffff !important;
+}
+
+/* Apply focus styles similar to form-control */
+.select2-container--bootstrap-5.select2-container--focus .select2-selection,
+.select2-container--bootstrap-5.select2-container--open .select2-selection {
+    box-shadow: none !important; /* Remove focus shadow */
+    border-color: rgba(255, 255, 255, 0.4) !important; /* Match form-control focus border */
+    background-color: rgba(255, 255, 255, 0.2) !important; /* Match form-control focus background */
+}
+
+/* --- End Select2 Glassmorphism Styles --- */

@@ -97,6 +97,7 @@ class TaskAssignmentForm(forms.ModelForm):
         fields = ['person', 'hours_allocated']
         widgets = {
             'hours_allocated': forms.NumberInput(attrs={'min': 1}),
+            'person': forms.Select(attrs={'class': 'form-select select2-fuzzy'}),
         }
 
 class TaskAssignmentFormSet(forms.BaseInlineFormSet):
@@ -260,7 +261,8 @@ class PersonEditForm(forms.ModelForm):
     supervisor = forms.ModelChoiceField(
         queryset=Person.objects.all(), 
         required=False, 
-        help_text="Select the person's supervisor."
+        help_text="Select the person's supervisor.",
+        widget=forms.Select(attrs={'class': 'form-select select2-fuzzy'})
     )
 
     class Meta:
@@ -270,6 +272,33 @@ class PersonEditForm(forms.ModelForm):
             'education': forms.Textarea(attrs={'rows': 4}),
             'experience': forms.Textarea(attrs={'rows': 6}),
         }
+        
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk:
+            # Populate skills from list to comma-separated string
+            if self.instance.skills:
+                self.initial['skills'] = ', '.join(self.instance.skills)
+            else:
+                self.initial['skills'] = ''
+            
+            # Exclude the current person from supervisor choices
+            self.fields['supervisor'].queryset = Person.objects.exclude(pk=self.instance.pk)
+    
+    def clean_skills(self):
+        skills_text = self.cleaned_data.get('skills', '')
+        if skills_text:
+            # Convert comma-separated string to list
+            skills_list = [s.strip() for s in skills_text.split(',') if s.strip()]
+            return skills_list
+        return []
+        
+    def save(self, commit=True):
+        person = super().save(commit=False)
+        person.skills = self.cleaned_data.get('skills', [])
+        if commit:
+            person.save()
+        return person
 
 class WorkLogForm(forms.ModelForm):
     """Form for logging hours worked on a task"""
@@ -279,6 +308,7 @@ class WorkLogForm(forms.ModelForm):
         widgets = {
             'date': forms.DateInput(attrs={'type': 'date'}),
             'notes': forms.Textarea(attrs={'rows': 3}),
+            'task_assignment': forms.Select(attrs={'class': 'form-select select2-fuzzy'}),
         }
     
     def __init__(self, *args, **kwargs):

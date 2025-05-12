@@ -57,7 +57,7 @@
                         <label for="{{ form.supervisor.id_for_label }}" class="form-label">
                             {{ form.supervisor.label|default:"Supervisor" }}
                         </label>
-                        {{ form.supervisor|addclass:'form-select' }} {# Use form-select for dropdown #}
+                        {{ form.supervisor }} {# Removed |addclass:'form-select' #}
                         <div class="form-text text-muted">
                             {{ form.supervisor.help_text }}
                         </div>
@@ -126,10 +126,10 @@
     
     <div class="col-md-4">
         <div class="card">
-            <div class="card-header bg-light">
-                <strong>Profile Information</strong>
-            </div>
             <div class="card-body">
+                <div class="card-title">
+                    <h3>Profile Information</h3>
+                </div>
                 <p>
                     Use this form to edit the personnel profile information.
                 </p>

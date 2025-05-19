@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.views.generic import CreateView, UpdateView, DeleteView
+from django.views.generic import CreateView, UpdateView, DeleteView, DetailView
 
 from ..models import Deliverable, Project
 from ..forms import DeliverableForm
@@ -77,3 +77,14 @@ class DeliverableDeleteView(LoginRequiredMixin, DeleteView):
         deliverable = self.get_object()
         messages.success(request, f'Deliverable "{deliverable.title}" deleted successfully.')
         return super().delete(request, *args, **kwargs)
+
+class DeliverableDetailView(LoginRequiredMixin, DetailView):
+    """View for displaying deliverable details"""
+    model = Deliverable
+    template_name = 'app/deliverable_detail.html'
+    context_object_name = 'deliverable'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['project'] = self.object.project
+        return context

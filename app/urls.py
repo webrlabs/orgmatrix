@@ -13,14 +13,15 @@ from app.views.task import (
     TaskCreateView, TaskUpdateView, TaskDetailView, TaskDeleteView,
     update_task_status)
 from app.views.milestone import (
-    MilestoneCreateView, MilestoneUpdateView, MilestoneDeleteView)
+    MilestoneCreateView, MilestoneUpdateView, MilestoneDeleteView, MilestoneDetailView)
 from app.views.deliverable import (
-    DeliverableCreateView, DeliverableUpdateView, DeliverableDeleteView)
+    DeliverableCreateView, DeliverableUpdateView, DeliverableDeleteView, DeliverableDetailView)
 from app.views.matching import (
     compute_match_score, compute_matches_for_project, compute_matches_for_task,
     compute_all_matches)
 from app.views.chart import (
-    org_chart_view, project_gantt_view, project_gantt_data)
+    org_chart_view, project_gantt_view, project_gantt_data,
+    gantt_item_handler, gantt_link_handler) # Added gantt_item_handler and gantt_link_handler
 from app.views.employee_dashboard import (
     employee_dashboard, log_work_hours)
 from app.views.document import (
@@ -57,11 +58,13 @@ urlpatterns = [
 
     # Milestones
     path('project/<int:project_id>/milestone_create/', MilestoneCreateView.as_view(), name='milestone_create'),
+    path('milestone/<int:pk>/', MilestoneDetailView.as_view(), name='milestone_detail'),
     path('milestone/<int:pk>/update/', MilestoneUpdateView.as_view(), name='milestone_update'),
     path('milestone/<int:pk>/delete/', MilestoneDeleteView.as_view(), name='milestone_delete'),
 
     # Deliverables
     path('project/<int:project_id>/deliverable_create/', DeliverableCreateView.as_view(), name='deliverable_create'),
+    path('deliverable/<int:pk>/', DeliverableDetailView.as_view(), name='deliverable_detail'),
     path('deliverable/<int:pk>/update/', DeliverableUpdateView.as_view(), name='deliverable_update'),
     path('deliverable/<int:pk>/delete/', DeliverableDeleteView.as_view(), name='deliverable_delete'),
 
@@ -74,7 +77,11 @@ urlpatterns = [
     # Org-char
     path('org-chart/', org_chart_view, name='org_chart'),
     path('project_gantt/<int:pk>/', project_gantt_view, name='project_gantt'),
-    path('project_gantt_data/<int:pk>/', project_gantt_data, name='project_gantt_data'),
+    path('project_gantt_data/<int:project_id>/', project_gantt_data, name='project_gantt_data'), # Changed pk to project_id for consistency
+
+    # Gantt DataProcessor endpoints
+    path('project/<int:project_id>/gantt/item_handler/', gantt_item_handler, name='gantt_item_handler'),
+    path('project/<int:project_id>/gantt/link_handler/', gantt_link_handler, name='gantt_link_handler'),
 
     # AI Assistant Chat Interface
     path('chat/', chat_interface, name='chat_interface'),

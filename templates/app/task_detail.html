@@ -49,6 +49,23 @@
                         <span class="badge bg-danger ms-2">Overdue</span>
                     {% endif %}
                 </div>
+                
+                <!-- Budget Information -->
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <strong>Est. Annual Cost:</strong>
+                        <div>${{ task.estimated_annual_cost|floatformat:2|default:"0.00" }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <strong>Obligated Cost:</strong>
+                        <div>${{ task.obligated_cost|floatformat:2|default:"0.00" }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <strong>Available Funds:</strong>
+                        <div>${{ task.available_funds|floatformat:2|default:"0.00" }}</div>
+                    </div>
+                </div>
+                
                 <div class="mb-3">
                     <strong>Assigned Team:</strong>
                     {% if task.assignments.exists %}

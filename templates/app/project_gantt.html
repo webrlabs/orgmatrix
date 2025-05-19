@@ -284,6 +284,24 @@
         border-radius: 4px;
         box-shadow: 0 2px 5px rgba(0,0,0,0.2);
     }
+
+    /* Fullscreen Styles */
+    .gantt-container.gantt-fullscreen {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: 10000; /* High z-index to cover other elements */
+        background-color: white; /* Or inherit from body */
+        padding: 10px; /* Optional padding */
+        box-sizing: border-box;
+    }
+
+    .gantt-container.gantt-fullscreen #gantt_here {
+        height: 100% !important;
+        width: 100% !important;
+    }
 </style>
 {% endblock %}
 
@@ -327,6 +345,7 @@
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="zoom-out"><i class="fas fa-search-minus"></i> Zoom Out</button>
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="reset-zoom"><i class="fas fa-sync"></i> Reset</button>
                     </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm ms-2" id="toggle-fullscreen"><i class="fas fa-expand"></i> Full Screen</button>
 
                     <div class="btn-group ms-2">
                         <div class="dropdown">
@@ -569,13 +588,49 @@
         gantt.config.date_format = "%Y-%m-%d";
         gantt.config.xml_date = "%Y-%m-%d"; // Date format from server
 
-        // Configure scales
-        gantt.config.scales = [
-            {unit: "month", step: 1, format: "%F, %Y"},
-            {unit: "week", step: 1, format: "Week #%W"},
-            {unit: "day", step: 1, format: "%d %M"}
-        ];
-        gantt.config.scale_height = 50;
+        // Store original scales for reset functionality
+        const initialScalesConfig = {
+            scales: [
+                {unit: "month", step: 1, format: "%F, %Y"},
+                {unit: "week", step: 1, format: "Week #%W"},
+                {unit: "day", step: 1, format: "%d %M"}
+            ],
+            scale_height: 50
+        };
+
+        // Define zoom level configurations
+        const zoomLevelDefinitions = {
+            day: {
+                scales: [
+                    {unit: "day", step: 1, format: "%d %M"},
+                    {unit: "hour", step: 3, format: "%H:00"}
+                ],
+                scale_height: 50
+            },
+            week: {
+                scales: [
+                    {unit: "week", step: 1, format: function(date) {
+                        var weekStartDate = gantt.date.week_start(new Date(date));
+                        var dateToStr = gantt.date.date_to_str("%d %M");
+                        var endDate = gantt.date.add(weekStartDate, 6, "day");
+                        return dateToStr(weekStartDate) + " - " + dateToStr(endDate);
+                    }},
+                    {unit: "day", step: 1, format: "%D"}
+                ],
+                scale_height: 50
+            },
+            month: {
+                scales: [
+                    {unit: "month", step: 1, format: "%F, %Y"},
+                    {unit: "week", step: 1, format: "Week #%W"}
+                ],
+                scale_height: 50
+            }
+        };
+
+        // Set initial scales
+        gantt.config.scales = initialScalesConfig.scales;
+        gantt.config.scale_height = initialScalesConfig.scale_height;
 
         // Configure columns
         gantt.config.columns = [
@@ -591,7 +646,7 @@
 
         // Enable features
         gantt.config.show_links = true;
-        gantt.plugins({ tooltip: true, marker: true, zoom: true });
+        gantt.plugins({ tooltip: true, marker: true /*, zoom: true */ }); // Zoom plugin not strictly needed for this custom implementation
         gantt.config.auto_scheduling = true;
         gantt.config.auto_scheduling_strict = true;
 
@@ -605,31 +660,27 @@
             ]},
             {name: "time", type: "duration", map_to: "auto"}
         ];
-         // Map lightbox 'type' selection back to our custom 'item_type' and DHTMLX 'type'
          gantt.attachEvent("onLightboxSave", function(id, task, is_new){
              if(task.item_type === 'milestone' || task.item_type === 'deliverable'){
-                 task.type = gantt.config.types.milestone; // Render as milestone
-                 task.duration = 0; // Milestones have 0 duration
+                 task.type = gantt.config.types.milestone;
+                 task.duration = 0;
              } else {
-                 task.type = gantt.config.types.task; // Render as task
+                 task.type = gantt.config.types.task;
              }
              return true;
          });
 
-
         // --- Customizations ---
         gantt.templates.task_class = function(start, end, task) {
             let classes = [];
-            if (task.item_type) classes.push("item_type_" + task.item_type); // Use item_type for styling
+            if (task.item_type) classes.push("item_type_" + task.item_type);
             if (task.status) classes.push("status-" + task.status);
             if (task.role) classes.push("role-" + task.role);
-
             let isOverdue = false;
             if (task.item_type === 'milestone') isOverdue = task.is_overdue && !task.completed;
             else if (task.item_type === 'deliverable') isOverdue = task.is_overdue && !task.delivered;
             else isOverdue = task.is_overdue && task.status !== 'completed';
             if (isOverdue) classes.push("overdue");
-
             return classes.join(" ");
         };
 
@@ -637,7 +688,6 @@
             let tooltip = `<b>${task.text}</b><br/>`;
             const format = gantt.date.date_to_str(gantt.config.tooltip_date_format || "%M %d, %Y");
             let isOverdue = false;
-
             if (task.item_type === "milestone") {
                 tooltip += `Date: ${format(start)}`;
                 if (task.completed) tooltip += "<br/><span style='color: green;'>✓ Completed</span>";
@@ -646,7 +696,7 @@
                 tooltip += `Due: ${format(start)}`;
                  if (task.delivered) tooltip += "<br/><span style='color: green;'>✓ Delivered</span>";
                  isOverdue = task.is_overdue && !task.delivered;
-            } else { // Task
+            } else {
                 tooltip += `Start: ${format(start)}<br/>`;
                 tooltip += `End: ${format(end)}<br/>`;
                 let statusText = task.status ? task.status.replace(/_/g, ' ') : 'Not set';
@@ -665,7 +715,6 @@
         gantt.init("gantt_here");
         console.log("Gantt initialized.");
 
-        // Add current date marker
         var date_to_str = gantt.date.date_to_str(gantt.config.task_date);
         var today = new Date();
         gantt.addMarker({
@@ -676,20 +725,14 @@
         });
         console.log("Today marker added.");
 
-        // Fetch and load data
         fetch('{% url "project_gantt_data" project.id %}')
             .then(response => {
                 if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-                console.log("Fetch response OK.");
                 return response.json();
             })
             .then(data => {
-                console.log("Data received for Gantt:", data);
                 if (!data || typeof data !== 'object') throw new Error("Invalid data format received.");
-
                 const ganttData = { data: [], links: [] };
-
-                // Process tasks
                 (data.tasks || []).forEach(task => {
                     let role = "default";
                     if (task.assignees && task.assignees.length > 0) {
@@ -699,66 +742,39 @@
                         role = roles[Math.abs(hash) % roles.length];
                     }
                     ganttData.data.push({
-                        id: task.id,
-                        text: task.name,
-                        start_date: task.start, // Keep as string "YYYY-MM-DD"
-                        end_date: task.end,     // Provide end_date for DHTMLX to calculate duration
-                        status: task.status,
-                        assignees: task.assignees || [],
-                        is_overdue: task.is_overdue,
-                        item_type: 'task', // Custom type
-                        type: gantt.config.types.task, // DHTMLX type
-                        role: role,
-                        open: true
+                        id: task.id, text: task.name, start_date: task.start, end_date: task.end,
+                        status: task.status, assignees: task.assignees || [], is_overdue: task.is_overdue,
+                        item_type: 'task', type: gantt.config.types.task, role: role, open: true
                     });
                 });
-
-                // Process milestones
                 (data.milestones || []).forEach(milestone => {
                     ganttData.data.push({
-                        id: milestone.id,
-                        text: milestone.name,
-                        start_date: milestone.date, // Keep as string "YYYY-MM-DD"
-                        type: gantt.config.types.milestone, // DHTMLX type
-                        item_type: 'milestone', // Custom type
-                        completed: milestone.completed,
-                        is_overdue: milestone.is_overdue,
-                        readonly: true,
-                        duration: 0 // Milestones have 0 duration
+                        id: milestone.id, text: milestone.name, start_date: milestone.date,
+                        type: gantt.config.types.milestone, item_type: 'milestone',
+                        completed: milestone.completed, is_overdue: milestone.is_overdue,
+                        readonly: true, duration: 0
                     });
                 });
-
-                // Process deliverables
                 (data.deliverables || []).forEach(deliverable => {
                      ganttData.data.push({
-                        id: deliverable.id,
-                        text: deliverable.name,
-                        start_date: deliverable.date, // Keep as string "YYYY-MM-DD"
-                        type: gantt.config.types.milestone, // Render like a milestone
-                        item_type: "deliverable", // Custom type
-                        delivered: deliverable.delivered,
-                        is_overdue: deliverable.is_overdue,
-                        readonly: true,
-                        duration: 0 // Deliverables rendered as milestones have 0 duration
+                        id: deliverable.id, text: deliverable.name, start_date: deliverable.date,
+                        type: gantt.config.types.milestone, item_type: "deliverable",
+                        delivered: deliverable.delivered, is_overdue: deliverable.is_overdue,
+                        readonly: true, duration: 0
                     });
                 });
-
-                // Process dependencies
                 (data.dependencies || []).forEach(dependency => {
                     const sourceExists = ganttData.data.some(item => item.id === dependency.source);
                     const targetExists = ganttData.data.some(item => item.id === dependency.target);
                     if (sourceExists && targetExists) {
                         ganttData.links.push({
-                            id: dependency.id,
-                            source: dependency.source,
-                            target: dependency.target,
+                            id: dependency.id, source: dependency.source, target: dependency.target,
                             type: gantt.config.links.finish_to_start
                         });
                     } else {
                         console.warn(`Skipping dependency ${dependency.id}: Source (${dependency.source}) or Target (${dependency.target}) task not found.`);
                     }
                 });
-
                 console.log("Formatted Gantt Data for parsing:", ganttData);
                 try {
                     gantt.parse(ganttData);
@@ -773,47 +789,136 @@
                 document.getElementById('gantt_here').innerHTML = `<div class="alert alert-danger">Failed to load or process Gantt chart data: ${error.message}</div>`;
             });
 
-        // --- Event Handlers ---
-        document.getElementById('zoom-in').addEventListener('click', () => gantt.ext.zoom.zoomIn());
-        document.getElementById('zoom-out').addEventListener('click', () => gantt.ext.zoom.zoomOut());
-        document.getElementById('reset-zoom').addEventListener('click', () => {
-             gantt.config.scales = [ // Reset scales
-                {unit: "month", step: 1, format: "%F, %Y"},
-                {unit: "week", step: 1, format: "Week #%W"},
-                {unit: "day", step: 1, format: "%d %M"}
-            ];
-            gantt.render();
-            console.log("Zoom reset.");
+        // --- Zoom and Fullscreen Event Handlers ---
+        const zoomCycleLevels = ['day', 'week', 'month']; // day=most zoomed in, month=most zoomed out
+        let currentZoomCycleIndex = 1; // Default to 'week' (index 1) when entering cycle
+        let isInZoomCycle = false; // Track if we are in the day/week/month cycle
+
+        function applyZoomLevel(levelName) {
+            const levelConfig = zoomLevelDefinitions[levelName];
+            if (levelConfig) {
+                gantt.config.scales = levelConfig.scales;
+                gantt.config.scale_height = levelConfig.scale_height;
+                gantt.render();
+                console.log("Zoomed to: " + levelName);
+            }
+        }
+
+        document.getElementById('zoom-in').addEventListener('click', () => {
+            if (!isInZoomCycle) {
+                currentZoomCycleIndex = 0; // Jump to 'day' (most zoomed in)
+                isInZoomCycle = true;
+            } else {
+                currentZoomCycleIndex = Math.max(0, currentZoomCycleIndex - 1); // Go towards 'day'
+            }
+            applyZoomLevel(zoomCycleLevels[currentZoomCycleIndex]);
         });
 
+        document.getElementById('zoom-out').addEventListener('click', () => {
+            if (!isInZoomCycle) {
+                currentZoomCycleIndex = zoomCycleLevels.length - 1; // Jump to 'month' (most zoomed out)
+                isInZoomCycle = true;
+            } else {
+                currentZoomCycleIndex = Math.min(zoomCycleLevels.length - 1, currentZoomCycleIndex + 1); // Go towards 'month'
+            }
+            applyZoomLevel(zoomCycleLevels[currentZoomCycleIndex]);
+        });
+
+        document.getElementById('reset-zoom').addEventListener('click', () => {
+            gantt.config.scales = initialScalesConfig.scales;
+            gantt.config.scale_height = initialScalesConfig.scale_height;
+            gantt.render();
+            isInZoomCycle = false; // Exit the day/week/month cycle
+            console.log("Zoom reset to initial multi-level scale.");
+        });
+
+        document.getElementById('toggle-fullscreen').addEventListener('click', function() {
+            const ganttContainer = document.querySelector('.gantt-container');
+            const icon = this.querySelector('i');
+            const textNode = Array.from(this.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
+
+            ganttContainer.classList.toggle('gantt-fullscreen');
+
+            if (ganttContainer.classList.contains('gantt-fullscreen')) {
+                icon.classList.remove('fa-expand');
+                icon.classList.add('fa-compress');
+                if (textNode) textNode.nodeValue = ' Exit Full Screen';
+                document.body.style.overflow = 'hidden'; // Prevent scrolling of page behind
+            } else {
+                icon.classList.remove('fa-compress');
+                icon.classList.add('fa-expand');
+                if (textNode) textNode.nodeValue = ' Full Screen';
+                document.body.style.overflow = ''; // Restore scrolling
+            }
+            gantt.setSizes(); // Crucial for DHTMLX Gantt to readjust
+        });
+
+        document.addEventListener('keydown', function(event) {
+            const ganttContainer = document.querySelector('.gantt-container');
+            if (event.key === 'Escape' && ganttContainer.classList.contains('gantt-fullscreen')) {
+                document.getElementById('toggle-fullscreen').click();
+            }
+        });
+
+        // --- Other Event Handlers (Task Click, Data Processor) ---
         gantt.attachEvent("onTaskClick", function(id, e) {
             if (e.target.closest(".gantt_task_link") || e.target.closest(".gantt_add")) return true;
             const task = gantt.getTask(id);
             if (!task) return true;
             let url = '';
-            // Use item_type for navigation logic
-             if (task.item_type === 'milestone') url = `/milestones/${id.replace('milestone_', '')}/edit/`;
-             else if (task.item_type === 'deliverable') url = `/deliverables/${id.replace('deliverable_', '')}/edit/`;
-             else if (task.item_type === 'task') url = `/tasks/${id.replace('task_', '')}/edit/`;
+             if (task.item_type === 'milestone') url = `/milestones/${id.replace('milestone_', '')}/update/`;
+             else if (task.item_type === 'deliverable') url = `/deliverables/${id.replace('deliverable_', '')}/update/`;
+             else if (task.item_type === 'task') url = `/task/${id.replace('task_', '')}/update/`;
             if (url) window.location.href = url;
             return true;
         });
 
-        // Optional: Backend integration for updates
-        /*
-        gantt.createDataProcessor({
-             task: {
-                 update: (data) => // POST updated task data,
-                 create: (data) => // POST new task data,
-                 delete: (id) => // DELETE task
-             },
-             link: {
-                 update: (data) => // POST updated link data,
-                 create: (data) => // POST new link data,
-                 delete: (id) => // DELETE link
-             }
-         });
-        */
+        var dp = gantt.createDataProcessor({
+            url: "{% url 'gantt_item_handler' project.id %}",
+            linkUrl: "{% url 'gantt_link_handler' project.id %}",
+            mode: "POST",
+            master: gantt,
+            onBeforeUpdate: function(id, status, data){
+                data.csrfmiddlewaretoken = "{{ csrf_token }}";
+                const task = gantt.getTask(id);
+                if (task && task.item_type) {
+                    data.item_type = task.item_type;
+                } else if (status === "inserted") {
+                    data.item_type = data.item_type || 'task';
+                }
+                const formatDate = gantt.date.date_to_str("%Y-%m-%d");
+                if (data.start_date && typeof data.start_date !== 'string') {
+                    data.start_date = formatDate(data.start_date);
+                } else if (data.start_date && typeof data.start_date === 'string' && data.start_date.includes(" ")) {
+                     data.start_date = formatDate(gantt.date.parseDate(data.start_date, "xml_date"));
+                }
+                if (data.end_date && typeof data.end_date !== 'string') {
+                     data.end_date = formatDate(data.end_date);
+                } else if (data.end_date && typeof data.end_date === 'string' && data.end_date.includes(" ")) {
+                     data.end_date = formatDate(gantt.date.parseDate(data.end_date, "xml_date"));
+                }
+                console.log("Sending to backend:", status, id, data);
+                return true;
+            },
+            onAfterUpdate: function(id, action, tid, response){
+                console.log("Response from backend:", action, id, "new id->", tid, response);
+                if (action === "inserted" && response && response.tid) {
+                    gantt.changeTaskId(id, response.tid);
+                    const newTask = gantt.getTask(response.tid);
+                    if (newTask && response.item_type) {
+                        newTask.item_type = response.item_type;
+                        if (response.item_type === 'milestone' || response.item_type === 'deliverable') {
+                            newTask.type = gantt.config.types.milestone;
+                            newTask.duration = 0;
+                        }
+                        gantt.updateTask(response.tid);
+                    }
+                } else if (action === "error") {
+                    console.error("Error from backend:", response.message || "Unknown error");
+                    gantt.message({type:"error", text:"Error saving changes: " + (response.message || "Unknown error")});
+                }
+            }
+        });
     });
 </script>
 {% endblock %}

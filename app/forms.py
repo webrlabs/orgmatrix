@@ -133,11 +133,18 @@ class TaskForm(forms.ModelForm):
     
     class Meta:
         model = Task
-        fields = ['project', 'title', 'description', 'status', 'required_skills', 'start_date', 'end_date']
+        fields = [
+            'project', 'title', 'description', 'status', 'required_skills', 
+            'start_date', 'end_date', 
+            'estimated_annual_cost', 'obligated_cost', 'available_funds' # Added budget fields
+        ]
         widgets = {
             'start_date': forms.DateInput(attrs={'type': 'date'}),
             'end_date': forms.DateInput(attrs={'type': 'date'}),
             'description': forms.Textarea(attrs={'rows': 3}),
+            'estimated_annual_cost': forms.NumberInput(attrs={'step': '0.01'}),
+            'obligated_cost': forms.NumberInput(attrs={'step': '0.01'}),
+            'available_funds': forms.NumberInput(attrs={'step': '0.01'}),
         }
     
     def __init__(self, *args, **kwargs):

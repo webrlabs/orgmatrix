@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.views.generic import CreateView, UpdateView, DeleteView
+from django.views.generic import CreateView, UpdateView, DeleteView, DetailView
 
 from ..models import Milestone, Project
 from ..forms import MilestoneForm
@@ -77,3 +77,14 @@ class MilestoneDeleteView(LoginRequiredMixin, DeleteView):
         milestone = self.get_object()
         messages.success(request, f'Milestone "{milestone.title}" deleted successfully.')
         return super().delete(request, *args, **kwargs)
+
+class MilestoneDetailView(LoginRequiredMixin, DetailView):
+    """View for displaying milestone details"""
+    model = Milestone
+    template_name = 'app/milestone_detail.html'
+    context_object_name = 'milestone'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['project'] = self.object.project 
+        return context

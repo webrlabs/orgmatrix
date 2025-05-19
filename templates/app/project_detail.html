@@ -55,37 +55,51 @@
                 {% if milestones or deliverables %}
                     <div class="list-group">
                         {% for milestone in milestones|slice:":2" %}
-                            <div class="list-group-item list-group-item-action flex-column align-items-start">
+                            <a href="{% url 'milestone_detail' milestone.id %}" class="list-group-item list-group-item-action flex-column align-items-start text-decoration-none text-dark">
                                 <div class="d-flex w-100 justify-content-between">
                                     <h6 class="mb-1">
                                         <span class="badge bg-danger">Milestone</span>
                                         {{ milestone.title }}
                                     </h6>
-                                    <small class="text-muted">{{ milestone.date|date:"M j, Y" }}</small>
+                                    <div>
+                                        <small class="text-muted me-2">{{ milestone.date|date:"M j, Y" }}</small>
+                                        <a href="{% url 'milestone_delete' milestone.id %}" class="btn btn-sm btn-outline-danger" onclick="event.preventDefault(); event.stopPropagation(); window.location.href='{% url 'milestone_delete' milestone.id %}';">
+                                            &#x1F5D1;
+                                        </a>
+                                    </div>
                                 </div>
                                 {% if milestone.completed %}
                                     <small class="text-success">✓ Completed</small>
                                 {% elif milestone.is_overdue %}
                                     <small class="text-danger">⚠️ Overdue</small>
+                                {% else %}
+                                    <small class="text-muted">Pending</small> 
                                 {% endif %}
-                            </div>
+                            </a>
                         {% endfor %}
                         
                         {% for deliverable in deliverables|slice:":2" %}
-                            <div class="list-group-item list-group-item-action flex-column align-items-start">
+                            <a href="{% url 'deliverable_detail' deliverable.id %}" class="list-group-item list-group-item-action flex-column align-items-start text-decoration-none text-dark">
                                 <div class="d-flex w-100 justify-content-between">
                                     <h6 class="mb-1">
                                         <span class="badge bg-success">Deliverable</span>
                                         {{ deliverable.title }}
                                     </h6>
-                                    <small class="text-muted">Due: {{ deliverable.due_date|date:"M j, Y" }}</small>
+                                    <div>
+                                        <small class="text-muted me-2">Due: {{ deliverable.due_date|date:"M j, Y" }}</small>
+                                        <a href="{% url 'deliverable_delete' deliverable.id %}" class="btn btn-sm btn-outline-danger" onclick="event.preventDefault(); event.stopPropagation(); window.location.href='{% url 'deliverable_delete' deliverable.id %}';">
+                                            &#x1F5D1;
+                                        </a>
+                                    </div>
                                 </div>
                                 {% if deliverable.delivered %}
                                     <small class="text-success">✓ Delivered</small>
                                 {% elif deliverable.is_overdue %}
                                     <small class="text-danger">⚠️ Overdue</small>
+                                {% else %}
+                                    <small class="text-muted">Pending</small>
                                 {% endif %}
-                            </div>
+                            </a>
                         {% endfor %}
                     </div>
                     
@@ -114,36 +128,45 @@
                 {% if tasks %}
                     <div class="list-group">
                         {% for task in tasks|slice:":3" %}
-                            <a href="{% url 'task_detail' task.id %}" class="list-group-item list-group-item-action flex-column align-items-start">
+                            <div class="list-group-item list-group-item-action flex-column align-items-start">
                                 <div class="d-flex w-100 justify-content-between">
-                                    <h6 class="mb-1">{{ task.title }}</h6>
-                                    <small class="text-muted">
-                                        {% if task.status == 'not_started' %}
-                                            <span class="badge bg-secondary">Not Started</span>
-                                        {% elif task.status == 'in_progress' %}
-                                            <span class="badge bg-primary">In Progress</span>
-                                        {% elif task.status == 'completed' %}
-                                            <span class="badge bg-success">Completed</span>
-                                        {% elif task.status == 'blocked' %}
-                                            <span class="badge bg-danger">Blocked</span>
-                                        {% endif %}
-                                    </small>
-                                </div>
-                                <p class="mb-1 small">{{ task.start_date|date:"M j" }} - {{ task.end_date|date:"M j, Y" }}</p>
-                                {% if task.assigned_to %}
-                                    <small>Assigned to: {{ task.assigned_to.name }}</small>
-                                {% endif %}
-                                {% if task.required_skills %}
-                                    <div class="mt-1">
-                                        {% for skill in task.required_skills|slice:":2" %}
-                                            <span class="skill-badge small">{{ skill }}</span>
-                                        {% endfor %}
-                                        {% if task.required_skills|length > 2 %}
-                                            <small class="text-muted">+{{ task.required_skills|length|add:"-2" }} more</small>
-                                        {% endif %}
+                                    <a href="{% url 'task_detail' task.id %}" class="text-decoration-none text-dark flex-grow-1">
+                                        <h6 class="mb-1">{{ task.title }}</h6>
+                                    </a>
+                                    <div class="ms-2">
+                                        <small class="text-muted">
+                                            {% if task.status == 'not_started' %}
+                                                <span class="badge bg-secondary">Not Started</span>
+                                            {% elif task.status == 'in_progress' %}
+                                                <span class="badge bg-primary">In Progress</span>
+                                            {% elif task.status == 'completed' %}
+                                                <span class="badge bg-success">Completed</span>
+                                            {% elif task.status == 'blocked' %}
+                                                <span class="badge bg-danger">Blocked</span>
+                                            {% endif %}
+                                        </small>
+                                        <a href="{% url 'task_delete' task.id %}" class="btn btn-sm btn-outline-danger ms-2">
+                                            &#x1F5D1;
+                                        </a>
                                     </div>
-                                {% endif %}
-                            </a>
+                                </div>
+                                <a href="{% url 'task_detail' task.id %}" class="text-decoration-none text-dark">
+                                    <p class="mb-1 small">{{ task.start_date|date:"M j" }} - {{ task.end_date|date:"M j, Y" }}</p>
+                                    {% if task.assigned_to %}
+                                        <small>Assigned to: {{ task.assigned_to.name }}</small>
+                                    {% endif %}
+                                    {% if task.required_skills %}
+                                        <div class="mt-1">
+                                            {% for skill in task.required_skills|slice:":2" %}
+                                                <span class="skill-badge small">{{ skill }}</span>
+                                            {% endfor %}
+                                            {% if task.required_skills|length > 2 %}
+                                                <small class="text-muted">+{{ task.required_skills|length|add:"-2" }} more</small>
+                                            {% endif %}
+                                        </div>
+                                    {% endif %}
+                                </a>
+                            </div>
                         {% endfor %}
                     </div>
                     {% if tasks.count > 3 %}

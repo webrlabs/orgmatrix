@@ -171,6 +171,46 @@
                         </div>
                     </div>
                     
+                    <!-- Budget Fields -->
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="{{ form.estimated_annual_cost.id_for_label }}" class="form-label">
+                                {{ form.estimated_annual_cost.label }}
+                            </label>
+                            {{ form.estimated_annual_cost|addclass:'form-control' }}
+                            <div class="form-text">{{ form.estimated_annual_cost.help_text }}</div>
+                            {% if form.estimated_annual_cost.errors %}
+                                <div class="alert alert-danger mt-2">
+                                    {{ form.estimated_annual_cost.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="{{ form.obligated_cost.id_for_label }}" class="form-label">
+                                {{ form.obligated_cost.label }}
+                            </label>
+                            {{ form.obligated_cost|addclass:'form-control' }}
+                            <div class="form-text">{{ form.obligated_cost.help_text }}</div>
+                            {% if form.obligated_cost.errors %}
+                                <div class="alert alert-danger mt-2">
+                                    {{ form.obligated_cost.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="{{ form.available_funds.id_for_label }}" class="form-label">
+                                {{ form.available_funds.label }}
+                            </label>
+                            {{ form.available_funds|addclass:'form-control' }}
+                            <div class="form-text">{{ form.available_funds.help_text }}</div>
+                            {% if form.available_funds.errors %}
+                                <div class="alert alert-danger mt-2">
+                                    {{ form.available_funds.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
                     <!-- Non-field errors -->
                     {% if form.non_field_errors %}
                         <div class="alert alert-danger mb-3">

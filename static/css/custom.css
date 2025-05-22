@@ -146,6 +146,39 @@ body {
     color: #f8f9fa; /* Ensure labels are light */
 }
 
+/* Styling for Bootstrap .form-select dropdowns */
+.form-select {
+    background-color: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f8f9fa;
+    /* SVG arrow for Bootstrap 5, with a light color stroke */
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23f8f9fa' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right .75rem center;
+    background-size: 16px 12px;
+}
+
+.form-select:focus {
+    background-color: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #f8f9fa;
+    box-shadow: none; /* Remove default Bootstrap focus shadow */
+}
+
+/* Styling for the <option> elements within a select */
+/* Note: Styling options is limited and browser-dependent */
+.form-select option {
+    background-color: rgba(50, 50, 50, 0.9); /* Dark background for options dropdown */
+    color: #f8f9fa; /* Light text for options */
+}
+/* Attempt to style hover/selected state for options, may not work in all browsers */
+.form-select option:hover,
+.form-select option:checked {
+    background-color: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+
 /* Base button */
 .btn {
   display: inline-block;

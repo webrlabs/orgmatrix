@@ -1,6 +1,7 @@
 from django.urls import path
 from django.conf import settings
 from django.conf.urls.static import static
+from django.contrib.auth.decorators import login_required
 
 # Import all views from the views package
 from app.views.home import home
@@ -69,30 +70,30 @@ urlpatterns = [
     path('deliverable/<int:pk>/delete/', DeliverableDeleteView.as_view(), name='deliverable_delete'),
 
     # Matching
-    path('compute_match_score/', compute_match_score, name='compute_match_score'),
-    path('compute_matches_for_project/', compute_matches_for_project, name='compute_matches_for_project'),
-    path('compute_matches_for_task/', compute_matches_for_task, name='compute_matches_for_task'),
-    path('compute_all_matches/', compute_all_matches, name='compute_all_matches'),
+    path('compute_match_score/', login_required(compute_match_score), name='compute_match_score'),
+    path('compute_matches_for_project/', login_required(compute_matches_for_project), name='compute_matches_for_project'),
+    path('compute_matches_for_task/', login_required(compute_matches_for_task), name='compute_matches_for_task'),
+    path('compute_all_matches/', login_required(compute_all_matches), name='compute_all_matches'),
 
     # Org-char
-    path('org-chart/', org_chart_view, name='org_chart'),
-    path('project_gantt/<int:pk>/', project_gantt_view, name='project_gantt'),
-    path('project_gantt_data/<int:project_id>/', project_gantt_data, name='project_gantt_data'), # Changed pk to project_id for consistency
+    path('org-chart/', login_required(org_chart_view), name='org_chart'),
+    path('project_gantt/<int:pk>/', login_required(project_gantt_view), name='project_gantt'),
+    path('project_gantt_data/<int:project_id>/', login_required(project_gantt_data), name='project_gantt_data'), # Changed pk to project_id for consistency
 
     # Gantt DataProcessor endpoints
-    path('project/<int:project_id>/gantt/item_handler/', gantt_item_handler, name='gantt_item_handler'),
-    path('project/<int:project_id>/gantt/link_handler/', gantt_link_handler, name='gantt_link_handler'),
+    path('project/<int:project_id>/gantt/item_handler/', login_required(gantt_item_handler), name='gantt_item_handler'),
+    path('project/<int:project_id>/gantt/link_handler/', login_required(gantt_link_handler), name='gantt_link_handler'),
 
     # AI Assistant Chat Interface
-    path('chat/', chat_interface, name='chat_interface'),
-    path('chat/process/', process_chat_message, name='process_chat_message'),
+    path('chat/', login_required(chat_interface), name='chat_interface'),
+    path('chat/process/', login_required(process_chat_message), name='process_chat_message'),
     
     # Employee Dashboard
-    path('employee-dashboard/<int:pk>/', employee_dashboard, name='employee_dashboard'),
-    path('employee-dashboard/<int:pk>/log-work/', log_work_hours, name='log_work_hours'),
+    path('employee-dashboard/<int:pk>/', login_required(employee_dashboard), name='employee_dashboard'),
+    path('employee-dashboard/<int:pk>/log-work/', login_required(log_work_hours), name='log_work_hours'),
     
     # API Endpoints
-    path('api/tasks/<int:task_id>/update-status/', update_task_status, name='update_task_status'),
+    path('api/tasks/<int:task_id>/update-status/', login_required(update_task_status), name='update_task_status'),
     
     # Knowledge Management URLs
     path('documents/', DocumentListView.as_view(), name='document_list'),

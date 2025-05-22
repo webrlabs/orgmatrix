@@ -35,6 +35,25 @@ class UserRegistrationForm(UserCreationForm):
         model = User
         fields = ['username', 'name', 'email'] # Removed password fields, handled by UserCreationForm
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field_name, field in self.fields.items():
+            # Add the 'form-control' class to all widgets
+            # For password fields, UserCreationForm handles them, but we can try to style them too
+            if hasattr(field.widget, 'attrs'):
+                field.widget.attrs.update({'class': 'form-control'})
+            else:
+                # In case a widget doesn't have 'attrs' (less common for standard fields)
+                field.widget.attrs = {'class': 'form-control'}
+        
+        # Specifically target password fields from UserCreationForm if they exist
+        # UserCreationForm adds password1 and password2 fields
+        if 'password1' in self.fields:
+            self.fields['password1'].widget.attrs.update({'class': 'form-control'})
+        if 'password2' in self.fields:
+            self.fields['password2'].widget.attrs.update({'class': 'form-control'})
+
+
     def save(self, commit=True):
         user = super().save(commit=False)
         user.email = self.cleaned_data['email']
@@ -540,6 +559,27 @@ class DocumentSearchForm(forms.Form):
         required=False,
         widget=forms.DateInput(attrs={'type': 'date'})
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['query'].widget.attrs.update({'class': 'form-control'})
+        self.fields['project'].widget.attrs.update({'class': 'form-select'})
+        self.fields['document_type'].widget.attrs.update({'class': 'form-select'})
+        self.fields['status'].widget.attrs.update({'class': 'form-select'})
+        self.fields['date_from'].widget.attrs.update({'class': 'form-control', 'placeholder': 'MM/DD/YYYY'})
+        self.fields['date_to'].widget.attrs.update({'class': 'form-control', 'placeholder': 'MM/DD/YYYY'})
+        # For CheckboxSelectMultiple, Bootstrap styles .form-check-input on the input itself
+        # The template handles rendering each checkbox within a .form-check div
+        # So, we ensure the individual inputs get the class if not already applied by Django's widget rendering
+        if isinstance(self.fields['tags'].widget, forms.CheckboxSelectMultiple):
+            # Django's CheckboxSelectMultiple renders multiple <input type="checkbox">
+            # We need to ensure each of those inputs gets the 'form-check-input' class.
+            # This is typically handled by how the template renders the field using {{ field.tag }}
+            # or by a custom widget template. If direct styling is needed here, it's more complex.
+            # For now, we assume the template or Django's default rendering handles individual checkbox classes.
+            # If not, a custom widget or template tag filter would be needed.
+            # Let's add a base class to the widget itself if it helps, though it might not be standard.
+            self.fields['tags'].widget.attrs.update({'class': 'form-check-container'}) # Placeholder for potential container styling
 
 class DocumentApprovalForm(forms.ModelForm):
     """Form for document approval requests"""

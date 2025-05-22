@@ -7,7 +7,7 @@
 {% block extra_css %}
 <style>
     .document-filters {
-        background-color: #f8f9fa;
+        /* background-color: #f8f9fa; */ /* Removed to allow glassmorphism from .card */
         padding: 1rem;
         border-radius: 0.25rem;
         margin-bottom: 1rem;
@@ -122,9 +122,12 @@
                     <div class="mb-3">
                         <label>Tags</label>
                         <div class="mt-2">
-                            {% for tag in search_form.tags %}
+                            {% for choice in search_form.tags %}
                                 <div class="form-check">
-                                    {{ tag.tag }}
+                                    <input type="checkbox" name="{{ choice.data.name }}" value="{{ choice.data.value }}" class="form-check-input" id="id_{{ choice.data.name }}_{{ forloop.counter0 }}" {% if choice.data.selected %}checked{% endif %}>
+                                    <label class="form-check-label" for="id_{{ choice.data.name }}_{{ forloop.counter0 }}">
+                                        {{ choice.choice_label }}
+                                    </label>
                                 </div>
                             {% endfor %}
                         </div>

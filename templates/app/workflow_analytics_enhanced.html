@@ -1,0 +1,277 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Enhanced Workflow Analytics - OrgMatrix{% endblock %}
+
+{% block extra_css %}
+<style>
+.analytics-header {
+    background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+    color: white;
+    padding: 2rem;
+    border-radius: 0.5rem;
+    margin-bottom: 2rem;
+    text-align: center;
+}
+
+.metric-card {
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    text-align: center;
+    transition: transform 0.2s;
+}
+
+.metric-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.metric-value {
+    font-size: 2.5rem;
+    font-weight: bold;
+    display: block;
+    margin-bottom: 0.5rem;
+}
+
+.metric-label {
+    font-size: 0.875rem;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.chart-container {
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.ai-metrics {
+    background: linear-gradient(135deg, #6f42c1 0%, #007bff 100%);
+    color: white;
+}
+
+.execution-metrics {
+    background: linear-gradient(135deg, #fd7e14 0%, #ffc107 100%);
+    color: white;
+}
+
+.success-metrics {
+    background: linear-gradient(135deg, #198754 0%, #20c997 100%);
+    color: white;
+}
+
+.provider-badge {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    margin: 0.25rem;
+    background: #e9ecef;
+    border-radius: 1rem;
+    font-size: 0.875rem;
+}
+
+.recent-execution {
+    border-left: 4px solid #007bff;
+    padding: 1rem;
+    margin-bottom: 0.5rem;
+    background: #f8f9fa;
+    border-radius: 0.25rem;
+}
+
+.status-completed { border-left-color: #28a745; }
+.status-failed { border-left-color: #dc3545; }
+.status-running { border-left-color: #007bff; }
+.status-pending { border-left-color: #ffc107; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- Header -->
+    <div class="analytics-header">
+        <i class="fas fa-chart-line fa-2x mb-3"></i>
+        <h2 class="mb-2">Enhanced Workflow Analytics</h2>
+        <p class="mb-0">Comprehensive insights into AI-powered workflow performance and usage</p>
+    </div>
+
+    <!-- Key Metrics Row -->
+    <div class="row">
+        <div class="col-md-3">
+            <div class="metric-card execution-metrics">
+                <span class="metric-value">{{ total_executions }}</span>
+                <div class="metric-label">Total Executions</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="metric-card success-metrics">
+                <span class="metric-value">{{ completion_rate|floatformat:1 }}%</span>
+                <div class="metric-label">Success Rate</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="metric-card ai-metrics">
+                <span class="metric-value">{{ ai_steps_total }}</span>
+                <div class="metric-label">AI Steps Executed</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="metric-card">
+                <span class="metric-value text-info">{{ total_ai_tokens|floatformat:0 }}</span>
+                <div class="metric-label">Total AI Tokens</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detailed Analytics -->
+    <div class="row">
+        <!-- Execution Status Breakdown -->
+        <div class="col-md-6">
+            <div class="chart-container">
+                <h5><i class="fas fa-pie-chart me-2"></i>Execution Status Breakdown</h5>
+                <div class="row text-center">
+                    <div class="col-6">
+                        <div class="metric-value text-success">{{ completed_executions }}</div>
+                        <div class="metric-label">Completed</div>
+                    </div>
+                    <div class="col-6">
+                        <div class="metric-value text-danger">{{ failed_executions }}</div>
+                        <div class="metric-label">Failed</div>
+                    </div>
+                </div>
+                <div class="row text-center mt-3">
+                    <div class="col-6">
+                        <div class="metric-value text-primary">{{ running_executions }}</div>
+                        <div class="metric-label">Running</div>
+                    </div>
+                    <div class="col-6">
+                        <div class="metric-value text-warning">{{ failure_rate|floatformat:1 }}%</div>
+                        <div class="metric-label">Failure Rate</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Performance Metrics -->
+        <div class="col-md-6">
+            <div class="chart-container">
+                <h5><i class="fas fa-brain me-2"></i>AI Performance Metrics</h5>
+                <div class="row text-center">
+                    <div class="col-6">
+                        <div class="metric-value text-success">{{ ai_steps_completed }}</div>
+                        <div class="metric-label">AI Steps Completed</div>
+                    </div>
+                    <div class="col-6">
+                        <div class="metric-value text-danger">{{ ai_steps_failed }}</div>
+                        <div class="metric-label">AI Steps Failed</div>
+                    </div>
+                </div>
+                <div class="row text-center mt-3">
+                    <div class="col-6">
+                        <div class="metric-value text-info">{{ ai_success_rate|floatformat:1 }}%</div>
+                        <div class="metric-label">AI Success Rate</div>
+                    </div>
+                    <div class="col-6">
+                        <div class="metric-value text-secondary">
+                            {% if avg_ai_execution_time %}{{ avg_ai_execution_time|floatformat:2 }}s{% else %}-{% endif %}
+                        </div>
+                        <div class="metric-label">Avg AI Time</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Performance Insights -->
+    <div class="row">
+        <!-- Average Execution Time -->
+        <div class="col-md-4">
+            <div class="chart-container">
+                <h6><i class="fas fa-clock me-2"></i>Performance</h6>
+                <div class="text-center">
+                    <div class="metric-value text-primary">
+                        {% if avg_execution_time %}{{ avg_execution_time|floatformat:0 }}s{% else %}-{% endif %}
+                    </div>
+                    <div class="metric-label">Avg Execution Time</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top AI Providers -->
+        <div class="col-md-8">
+            <div class="chart-container">
+                <h6><i class="fas fa-server me-2"></i>AI Provider Usage</h6>
+                {% if top_providers %}
+                    {% for provider in top_providers %}
+                    <div class="provider-badge">
+                        <strong>{{ provider.provider_used|default:"Unknown" }}</strong>: {{ provider.count }} uses
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No AI provider data available</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Executions -->
+    <div class="chart-container">
+        <h5><i class="fas fa-history me-2"></i>Recent Executions</h5>
+        {% if recent_executions %}
+            {% for execution in recent_executions %}
+            <div class="recent-execution status-{{ execution.status }}">
+                <div class="row align-items-center">
+                    <div class="col-md-4">
+                        <strong>{{ execution.workflow_instance.workflow.name }}</strong>
+                        <br>
+                        <small class="text-muted">{{ execution.workflow_instance.document.title|truncatewords:5 }}</small>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted">By:</small> {{ execution.workflow_instance.initiated_by.name }}
+                    </div>
+                    <div class="col-md-2">
+                        <span class="badge
+                            {% if execution.status == 'completed' %}bg-success
+                            {% elif execution.status == 'running' %}bg-primary
+                            {% elif execution.status == 'failed' %}bg-danger
+                            {% else %}bg-warning{% endif %}">
+                            {{ execution.get_status_display }}
+                        </span>
+                    </div>
+                    <div class="col-md-2">
+                        <small class="text-muted">{{ execution.started_at|timesince }} ago</small>
+                    </div>
+                    <div class="col-md-1">
+                        <a href="{% url 'workflow_execution_detail' execution.pk %}" 
+                           class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p class="text-muted text-center py-4">No recent executions found</p>
+        {% endif %}
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mt-4">
+        <div class="col-md-12 text-center">
+            <a href="{% url 'quick_ai_workflow' %}" class="btn btn-success btn-lg me-3">
+                <i class="fas fa-plus me-2"></i>Create AI Workflow
+            </a>
+            <a href="{% url 'workflow_execution_list' %}" class="btn btn-primary btn-lg me-3">
+                <i class="fas fa-list me-2"></i>View All Executions
+            </a>
+            <a href="{% url 'enhanced_workflow_builder' %}" class="btn btn-secondary btn-lg">
+                <i class="fas fa-cogs me-2"></i>Workflow Builder
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

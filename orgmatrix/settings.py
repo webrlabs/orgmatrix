@@ -51,6 +51,9 @@ INSTALLED_APPS = [
 DEFAULT_LLM_PROVIDER = config('DEFAULT_LLM_PROVIDER', default='openai')
 DEFAULT_MODEL_NAME = config('DEFAULT_MODEL_NAME', default='gpt-4o')
 
+# Base URL used when building absolute links in notification emails
+SITE_URL = config('SITE_URL', default='http://localhost:8000')
+
 # Define which backends to use for async views
 DJANGO_ASYNC_STRATEGY = 'threads'
 

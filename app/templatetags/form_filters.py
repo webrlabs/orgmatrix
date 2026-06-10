@@ -5,8 +5,10 @@ register = template.Library()
 
 @register.filter
 def addclass(field, css_class):
-    """Add a CSS class to the field"""
-    return field.as_widget(attrs={"class": css_class})
+    """Add a CSS class to a form field; pass non-fields through unchanged"""
+    if hasattr(field, 'as_widget'):
+        return field.as_widget(attrs={"class": css_class})
+    return field
 
 @register.filter
 def dictsumattr(value, arg):

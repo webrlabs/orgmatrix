@@ -14,6 +14,7 @@ from django.views.generic import ListView, DetailView, CreateView, UpdateView, D
 
 from ..models import Document, DocumentTag, DocumentApproval, Project, Task, Milestone, Person
 from ..forms import DocumentUploadForm, DocumentTagForm, DocumentSearchForm, DocumentApprovalForm
+from .base import get_person_for_user
 
 class DocumentListView(LoginRequiredMixin, ListView): # Add LoginRequiredMixin
     """View for listing documents with search and filter capabilities"""
@@ -129,7 +130,7 @@ class DocumentCreateView(LoginRequiredMixin, CreateView): # Add LoginRequiredMix
         kwargs = super().get_form_kwargs()
         
         # Add uploader to form kwargs
-        kwargs['uploader'] = get_object_or_404(Person, email=self.request.user.email) if hasattr(self.request, 'user') and self.request.user.is_authenticated else None
+        kwargs['uploader'] = get_person_for_user(self.request.user) if hasattr(self.request, 'user') and self.request.user.is_authenticated else None
         
         # Add project, task, or milestone if provided in URL params
         if 'project_id' in self.kwargs:
@@ -177,7 +178,7 @@ class DocumentCreateView(LoginRequiredMixin, CreateView): # Add LoginRequiredMix
             }
             
             # Get the uploader
-            uploader = get_object_or_404(Person, email=request.user.email) if hasattr(request, 'user') and request.user.is_authenticated else None
+            uploader = get_person_for_user(request.user) if hasattr(request, 'user') and request.user.is_authenticated else None
             
             with tempfile.NamedTemporaryFile(delete=False) as temp_file:
                 for chunk in uploaded_file.chunks():
@@ -267,7 +268,7 @@ class DocumentCreateView(LoginRequiredMixin, CreateView): # Add LoginRequiredMix
         
         # Always set the uploader to ensure we don't get NOT NULL constraint errors
         if hasattr(self.request, 'user') and self.request.user.is_authenticated:
-            document.uploader = get_object_or_404(Person, email=self.request.user.email)
+            document.uploader = get_person_for_user(self.request.user)
         else:
             # If there's no authenticated user, handle this case
             # This could redirect to login or show an error message
@@ -343,7 +344,7 @@ class DocumentApprovalRequestView(LoginRequiredMixin, CreateView): # Add LoginRe
         kwargs = super().get_form_kwargs()
         # Add document and requested_by to form kwargs
         kwargs['document'] = get_object_or_404(Document, pk=self.kwargs['pk'])
-        kwargs['requested_by'] = get_object_or_404(Person, email=self.request.user.email) if hasattr(self.request, 'user') and self.request.user.is_authenticated else None
+        kwargs['requested_by'] = get_person_for_user(self.request.user) if hasattr(self.request, 'user') and self.request.user.is_authenticated else None
         kwargs['action'] = 'request'
         return kwargs
     
@@ -391,7 +392,7 @@ class DocumentApprovalReviewView(LoginRequiredMixin, UpdateView): # Add LoginReq
     def form_valid(self, form):
         # Set the reviewer
         approval = form.save(commit=False)
-        approval.reviewed_by = get_object_or_404(Person, email=self.request.user.email) if hasattr(self.request, 'user') and self.request.user.is_authenticated else None
+        approval.reviewed_by = get_person_for_user(self.request.user) if hasattr(self.request, 'user') and self.request.user.is_authenticated else None
         approval.reviewed_at = timezone.now()
         approval.save()
         

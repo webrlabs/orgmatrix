@@ -1,0 +1,306 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Workflow Analytics - OrgMatrix{% endblock %}
+
+{% block page_title %}Workflow Analytics{% endblock %}
+
+{% block extra_css %}
+<style>
+    .analytics-card {
+        border: none;
+        border-radius: 0.75rem;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        margin-bottom: 2rem;
+    }
+    
+    .metric-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        text-align: center;
+        padding: 2rem;
+        border-radius: 0.75rem;
+    }
+    
+    .metric-number {
+        font-size: 2.5rem;
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+    }
+    
+    .metric-label {
+        font-size: 0.9rem;
+        opacity: 0.9;
+    }
+    
+    .metric-secondary {
+        background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+    }
+    
+    .metric-success {
+        background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+    }
+    
+    .metric-warning {
+        background: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%);
+    }
+    
+    .approver-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1rem;
+        border-bottom: 1px solid #e9ecef;
+    }
+    
+    .approver-item:last-child {
+        border-bottom: none;
+    }
+    
+    .workflow-usage-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.75rem;
+        background-color: #f8f9fa;
+        border-radius: 0.25rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .progress-bar-custom {
+        height: 6px;
+        border-radius: 3px;
+        background-color: #e9ecef;
+        overflow: hidden;
+    }
+    
+    .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+        transition: width 0.3s ease;
+    }
+    
+    .chart-placeholder {
+        height: 300px;
+        background-color: #f8f9fa;
+        border: 2px dashed #dee2e6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.5rem;
+        color: #6c757d;
+    }
+    
+    .time-indicator {
+        font-size: 1.2rem;
+        color: #007bff;
+        margin-bottom: 0.5rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Workflow Analytics</h2>
+            <p class="text-muted mb-0">Performance insights and system metrics</p>
+        </div>
+        <div>
+            <a href="{% url 'workflow_dashboard' %}" class="btn btn-outline-primary mr-2">
+                <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
+            </a>
+            <a href="{% url 'workflow_list' %}" class="btn btn-primary">
+                <i class="fas fa-sitemap mr-2"></i>Manage Workflows
+            </a>
+        </div>
+    </div>
+
+    <!-- Key Metrics Row -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="metric-card">
+                <div class="metric-number">{{ total_instances }}</div>
+                <div class="metric-label">Total Workflow Instances</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="metric-card metric-success">
+                <div class="metric-number">{{ completion_rate }}%</div>
+                <div class="metric-label">Completion Rate</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="metric-card metric-secondary">
+                <div class="metric-number">{{ rejection_rate }}%</div>
+                <div class="metric-label">Rejection Rate</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="metric-card metric-warning">
+                <div class="metric-number">
+                    {% if avg_approval_time %}
+                        {{ avg_approval_time.days }}d {{ avg_approval_time.seconds|floatformat:0|stringformat:"s"|slice:":2" }}h
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </div>
+                <div class="metric-label">Avg. Approval Time</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Left Column -->
+        <div class="col-md-8">
+            <!-- Workflow Performance Chart -->
+            <div class="card analytics-card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-chart-line mr-2"></i>Workflow Performance Trends</h5>
+                </div>
+                <div class="card-body">
+                    <div class="chart-placeholder">
+                        <div class="text-center">
+                            <i class="fas fa-chart-line fa-3x mb-3"></i>
+                            <h6>Performance Chart</h6>
+                            <p class="mb-0">Chart visualization would go here<br>
+                            <small class="text-muted">(Charts can be implemented with Chart.js or similar)</small></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Workflow Usage -->
+            <div class="card analytics-card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-sitemap mr-2"></i>Workflow Usage</h5>
+                </div>
+                <div class="card-body">
+                    {% if workflow_usage %}
+                        {% for workflow in workflow_usage %}
+                        <div class="workflow-usage-item">
+                            <div>
+                                <h6 class="mb-1">{{ workflow.name }}</h6>
+                                <small class="text-muted">{{ workflow.usage_count }} instance{{ workflow.usage_count|pluralize }}</small>
+                            </div>
+                            <div class="text-right" style="min-width: 100px;">
+                                <div class="progress-bar-custom">
+                                    <div class="progress-fill" style="width: {% widthratio workflow.usage_count workflow_usage.0.usage_count 100 %}%;"></div>
+                                </div>
+                                <small class="text-muted">{{ workflow.usage_count }} uses</small>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-info-circle fa-2x text-muted mb-3"></i>
+                            <h6>No Workflow Data</h6>
+                            <p class="text-muted">No workflows have been used yet.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="col-md-4">
+            <!-- Top Approvers -->
+            <div class="card analytics-card">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-users mr-2"></i>Top Approvers</h6>
+                </div>
+                <div class="card-body p-0">
+                    {% if top_approvers %}
+                        {% for approver in top_approvers %}
+                        <div class="approver-item">
+                            <div>
+                                <h6 class="mb-1">{{ approver.name }}</h6>
+                                <small class="text-muted">{{ approver.approval_count }} approval{{ approver.approval_count|pluralize }}</small>
+                            </div>
+                            <div class="text-right">
+                                <span class="badge badge-primary">{{ approver.approval_count }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-user-clock fa-2x text-muted mb-3"></i>
+                            <h6>No Approval Data</h6>
+                            <p class="text-muted mb-0">No approvals have been completed yet.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- System Health -->
+            <div class="card analytics-card">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-heartbeat mr-2"></i>System Health</h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>Completion Rate</span>
+                            <span class="text-{% if completion_rate >= 80 %}success{% elif completion_rate >= 60 %}warning{% else %}danger{% endif %}">{{ completion_rate }}%</span>
+                        </div>
+                        <div class="progress-bar-custom">
+                            <div class="progress-fill" style="width: {{ completion_rate }}%;"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>On-time Completion</span>
+                            <span class="text-{% if completion_rate >= 90 %}success{% elif completion_rate >= 70 %}warning{% else %}danger{% endif %}">
+                                {% widthratio completed_instances total_instances 100 %}%
+                            </span>
+                        </div>
+                        <div class="progress-bar-custom">
+                            <div class="progress-fill" style="width: {% widthratio completed_instances total_instances 100 %}%;"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center mt-3">
+                        {% if completion_rate >= 80 %}
+                            <i class="fas fa-check-circle text-success fa-2x"></i>
+                            <p class="text-success small mb-0 mt-2">System performing well</p>
+                        {% elif completion_rate >= 60 %}
+                            <i class="fas fa-exclamation-triangle text-warning fa-2x"></i>
+                            <p class="text-warning small mb-0 mt-2">Room for improvement</p>
+                        {% else %}
+                            <i class="fas fa-times-circle text-danger fa-2x"></i>
+                            <p class="text-danger small mb-0 mt-2">Needs attention</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="card analytics-card">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-chart-pie mr-2"></i>Quick Stats</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6 mb-3">
+                            <div class="time-indicator">{{ completed_instances }}</div>
+                            <small class="text-muted">Completed</small>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <div class="time-indicator">{{ rejected_instances }}</div>
+                            <small class="text-muted">Rejected</small>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center">
+                        <small class="text-muted">
+                            Last updated: {{ "now"|date:"M j, Y g:i A" }}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

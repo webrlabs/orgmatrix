@@ -1,0 +1,256 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{% if action == 'approve' %}Approve{% else %}Reject{% endif %} Document: {{ task.document.title }} - OrgMatrix{% endblock %}
+
+{% block page_title %}{% if action == 'approve' %}Approve{% else %}Reject{% endif %} Document{% endblock %}
+
+{% block extra_css %}
+<style>
+    .decision-header {
+        background: {% if action == 'approve' %}linear-gradient(135deg, #28a745 0%, #20c997 100%){% else %}linear-gradient(135deg, #dc3545 0%, #e74c3c 100%){% endif %};
+        color: white;
+        padding: 2rem;
+        border-radius: 0.5rem;
+        margin-bottom: 2rem;
+    }
+    
+    .document-summary {
+        background-color: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 0.5rem;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    
+    .justification-form {
+        background-color: white;
+        border: 1px solid #dee2e6;
+        border-radius: 0.5rem;
+        padding: 2rem;
+    }
+    
+    .form-group label {
+        font-weight: 600;
+        color: #495057;
+    }
+    
+    .btn-action {
+        min-width: 120px;
+        padding: 0.75rem 2rem;
+        font-weight: 600;
+    }
+    
+    .decision-icon {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+    }
+    
+    .approval-icon {
+        color: #28a745;
+    }
+    
+    .rejection-icon {
+        color: #dc3545;
+    }
+    
+    .task-metadata {
+        background-color: #f8f9fa;
+        border-left: 4px solid {% if action == 'approve' %}#28a745{% else %}#dc3545{% endif %};
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Decision Header -->
+    <div class="decision-header text-center">
+        <div class="decision-icon">
+            {% if action == 'approve' %}
+                <i class="fas fa-check-circle"></i>
+            {% else %}
+                <i class="fas fa-times-circle"></i>
+            {% endif %}
+        </div>
+        <h2 class="mb-2">{% if action == 'approve' %}Approve{% else %}Reject{% endif %} Document</h2>
+        <p class="mb-0">{{ document.title }}</p>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <!-- Document Summary -->
+            <div class="document-summary">
+                <h4 class="mb-3"><i class="fas fa-file-alt mr-2"></i>Document Summary</h4>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <strong>Title:</strong> {{ document.title }}<br>
+                        <strong>Type:</strong> {{ document.get_document_type_display }}<br>
+                        <strong>Uploaded by:</strong> {{ document.uploader.name }}<br>
+                        <strong>Created:</strong> {{ document.created_at|date:"M j, Y" }}
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Current Status:</strong> {{ document.get_status_display }}<br>
+                        <strong>Priority:</strong> {{ task.get_priority_display }}<br>
+                        <strong>Due Date:</strong> {{ task.due_date|date:"M j, Y" }}<br>
+                        {% if document.project %}
+                            <strong>Project:</strong> {{ document.project.title }}
+                        {% endif %}
+                    </div>
+                </div>
+                
+                {% if document.description %}
+                <div class="mt-3">
+                    <strong>Description:</strong>
+                    <p class="mt-1 mb-0">{{ document.description }}</p>
+                </div>
+                {% endif %}
+                
+                <div class="mt-3 text-center">
+                    <a href="{% url 'document_detail' document.id %}" class="btn btn-outline-primary mr-2" target="_blank">
+                        <i class="fas fa-external-link-alt mr-1"></i>View Full Document
+                    </a>
+                    <a href="{% url 'document_download' document.id %}" class="btn btn-outline-secondary">
+                        <i class="fas fa-download mr-1"></i>Download Document
+                    </a>
+                </div>
+            </div>
+
+            <!-- Justification Form -->
+            <div class="justification-form">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <h5 class="mb-4">
+                        {% if action == 'approve' %}
+                            <i class="fas fa-check mr-2 text-success"></i>Approval Details
+                        {% else %}
+                            <i class="fas fa-times mr-2 text-danger"></i>Rejection Details
+                        {% endif %}
+                    </h5>
+                    
+                    <div class="form-group">
+                        <label for="{{ form.justification.id_for_label }}">
+                            {% if action == 'approve' %}
+                                Comments (Optional)
+                            {% else %}
+                                Reason for Rejection *
+                            {% endif %}
+                        </label>
+                        {{ form.justification }}
+                        {% if form.justification.help_text %}
+                            <small class="form-text text-muted">{{ form.justification.help_text }}</small>
+                        {% endif %}
+                        {% if form.justification.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ form.justification.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    {% if action == 'approve' %}
+                        <div class="alert alert-success">
+                            <i class="fas fa-info-circle mr-2"></i>
+                            <strong>Approval Confirmation:</strong> By clicking "Approve Document" below, you confirm that you have reviewed this document and approve its content for the intended purpose.
+                        </div>
+                    {% else %}
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-triangle mr-2"></i>
+                            <strong>Rejection Notice:</strong> By clicking "Reject Document" below, you are rejecting this document. Please provide a clear reason so the submitter can address your concerns.
+                        </div>
+                    {% endif %}
+
+                    <div class="form-group text-center mt-4">
+                        <button type="submit" class="btn btn-{% if action == 'approve' %}success{% else %}danger{% endif %} btn-action mr-3">
+                            {% if action == 'approve' %}
+                                <i class="fas fa-check mr-2"></i>Approve Document
+                            {% else %}
+                                <i class="fas fa-times mr-2"></i>Reject Document
+                            {% endif %}
+                        </button>
+                        <a href="{% url 'approval_task_detail' task.id %}" class="btn btn-secondary btn-action">
+                            <i class="fas fa-arrow-left mr-2"></i>Back to Review
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <!-- Task Information -->
+            <div class="task-metadata">
+                <h6><i class="fas fa-tasks mr-2"></i>Task Information</h6>
+                <div class="mb-2">
+                    <small class="text-muted">Task Title:</small><br>
+                    <strong>{{ task.title }}</strong>
+                </div>
+                <div class="mb-2">
+                    <small class="text-muted">Assigned to:</small><br>
+                    <strong>{{ task.assigned_to.name }}</strong>
+                </div>
+                <div class="mb-2">
+                    <small class="text-muted">Created:</small><br>
+                    <small>{{ task.created_at|date:"M j, Y g:i A" }}</small>
+                </div>
+                <div class="mb-2">
+                    <small class="text-muted">Due Date:</small><br>
+                    <small {% if task.is_overdue %}class="text-danger"{% endif %}>
+                        {{ task.due_date|date:"M j, Y" }}
+                        {% if task.is_overdue %} (Overdue){% endif %}
+                    </small>
+                </div>
+                <div class="mb-2">
+                    <small class="text-muted">Priority:</small><br>
+                    <span class="badge badge-{% if task.priority == 'urgent' %}warning{% elif task.priority == 'high' %}danger{% else %}secondary{% endif %}">
+                        {{ task.get_priority_display }}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Workflow Information -->
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-sitemap mr-2"></i>Workflow Info</h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <small class="text-muted">Initiated by:</small><br>
+                        <strong>{{ task.workflow_assignment.workflow_instance.initiated_by.name }}</strong>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted">Workflow:</small><br>
+                        <strong>{{ task.workflow_assignment.workflow_instance.workflow.name }}</strong>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted">Type:</small><br>
+                        <strong>{{ task.workflow_assignment.workflow_instance.workflow.get_routing_type_display }}</strong>
+                    </div>
+                    <div class="mb-0">
+                        <small class="text-muted">Started:</small><br>
+                        <small>{{ task.workflow_assignment.workflow_instance.initiated_at|date:"M j, Y g:i A" }}</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Help Text -->
+            <div class="card mt-3">
+                <div class="card-body">
+                    <h6><i class="fas fa-question-circle mr-2"></i>Need Help?</h6>
+                    <p class="small mb-2">
+                        {% if action == 'approve' %}
+                            Review the document carefully. If you approve, the workflow will continue to the next step or complete.
+                        {% else %}
+                            If you reject the document, the workflow will be stopped and the submitter will be notified of your feedback.
+                        {% endif %}
+                    </p>
+                    <a href="{% url 'approval_task_list' %}" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-list mr-1"></i>View All Tasks
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

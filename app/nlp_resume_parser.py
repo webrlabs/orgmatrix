@@ -1,32 +1,18 @@
 import re
 import logging
-from io import StringIO
 from pdfminer.high_level import extract_text
-from pdfminer.layout import LAParams
-# import spacy  # Temporarily disabled
-# from spacy.matcher import Matcher  # Temporarily disabled
 from .models import Person
-from .llm.resume_parser import create_person_from_resume_llm  # Import LLM parser as fallback
+from .llm.resume_parser import create_person_from_resume_llm  # LLM parser is the primary path
 
-# Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# SpaCy loading disabled
-# try:
-#     nlp = spacy.load("en_core_web_sm")
-#     logger.info("Loaded spaCy model: en_core_web_sm")
-# except OSError:
-#     logger.warning("Downloading spaCy model...")
-#     spacy.cli.download("en_core_web_sm")
-#     nlp = spacy.load("en_core_web_sm")
-#     logger.info("Downloaded and loaded spaCy model: en_core_web_sm")
 
-# Disabled Resume Parser class - replaced with a simpler version that logs a warning
 class ResumeParser:
     """
-    A placeholder class that replaces the spaCy-based resume parser.
-    SpaCy functionality has been temporarily disabled.
+    Minimal regex-based resume parser used only as a last-resort fallback
+    when the LLM parser is unavailable. Extracts the email address; other
+    fields are left blank for manual completion.
     """
     
     def __init__(self, resume_file_path=None, resume_text=None):

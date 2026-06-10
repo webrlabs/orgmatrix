@@ -1,19 +1,20 @@
 """
-Dashboard-related views for the OrgMatrix application.
-Includes employee dashboard and work hour logging functionality.
+Enhanced dashboard-related views for the OrgMatrix application.
+Includes employee dashboard with approval tasks and work hour logging functionality.
 """
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
+from django.utils import timezone
 
-from ..models import Person, TaskAssignment
+from ..models import Person, TaskAssignment, ApprovalTask
 from ..forms import WorkLogForm
 
 @login_required
 def employee_dashboard(request, pk):
-    """View for displaying an employee's dashboard"""
+    """Enhanced view for displaying an employee's dashboard with approval tasks"""
     person = get_object_or_404(Person, pk=pk)
     
     # Get task assignments for this person
@@ -78,6 +79,38 @@ def employee_dashboard(request, pk):
         if assignment.task.status == 'completed':
             previous_projects.add(assignment.task.project)
     
+    # Get approval tasks for this person
+    pending_approval_tasks = ApprovalTask.objects.filter(
+        assigned_to=person,
+        status__in=['pending', 'in_progress']
+    ).select_related(
+        'workflow_assignment__workflow_instance__document',
+        'workflow_assignment__workflow_step'
+    ).order_by('due_date')
+    
+    # Separate overdue and upcoming approval tasks
+    overdue_approval_tasks = []
+    upcoming_approval_tasks = []
+    
+    for task in pending_approval_tasks:
+        if task.is_overdue:
+            overdue_approval_tasks.append(task)
+        else:
+            upcoming_approval_tasks.append(task)
+    
+    # Count total approval tasks completed
+    total_approval_tasks_completed = ApprovalTask.objects.filter(
+        assigned_to=person,
+        status='completed'
+    ).count()
+    
+    # Recent approval activity
+    recent_approval_tasks = ApprovalTask.objects.filter(
+        assigned_to=person
+    ).select_related(
+        'workflow_assignment__workflow_instance__document'
+    ).order_by('-completed_at')[:5]
+    
     context = {
         'person': person,
         'tasks_by_status': tasks_by_status,
@@ -88,6 +121,15 @@ def employee_dashboard(request, pk):
         'skill_gaps': skill_gaps,
         'work_log_form': work_log_form,
         'previous_projects': previous_projects,
+        
+        # Approval task data
+        'pending_approval_tasks': pending_approval_tasks,
+        'overdue_approval_tasks': overdue_approval_tasks,
+        'upcoming_approval_tasks': upcoming_approval_tasks,
+        'total_approval_tasks_completed': total_approval_tasks_completed,
+        'recent_approval_tasks': recent_approval_tasks,
+        'approval_tasks_count': len(pending_approval_tasks),
+        'overdue_count': len(overdue_approval_tasks),
     }
     
     return render(request, 'app/employee_dashboard.html', context)

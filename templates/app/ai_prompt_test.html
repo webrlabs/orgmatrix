@@ -1,0 +1,404 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Test AI Prompt{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/dracula.min.css">
+<style>
+    .CodeMirror {
+        height: auto;
+        min-height: 150px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+    .prompt-container {
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 20px;
+        background-color: #f9f9f9;
+    }
+    .result-container {
+        border: 1px solid #d0e8ff;
+        border-radius: 8px;
+        padding: 20px;
+        margin-top: 20px;
+        background-color: #f0f8ff;
+    }
+    .template-card {
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .template-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .variables-badge {
+        font-size: 0.8rem;
+        padding: 3px 8px;
+        background-color: #e9ecef;
+        border-radius: 10px;
+        margin-right: 5px;
+        display: inline-block;
+        margin-bottom: 5px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="mb-4">Test AI Prompt</h1>
+            <p class="lead">Use this tool to test your AI prompts with sample data before adding them to a workflow.</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <!-- Prompt Testing Form -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">AI Prompt Testing</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label for="{{ form.prompt_template.id_for_label }}" class="form-label">Prompt Template</label>
+                            <div class="form-text mb-2">
+                                {% verbatim %}
+                                Use <code>{{variable_name}}</code> syntax for dynamic variables that will be filled from context.
+                                {% endverbatim %}
+                            </div>
+                            {{ form.prompt_template }}
+                            {% if form.prompt_template.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ form.prompt_template.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="{{ form.system_prompt.id_for_label }}" class="form-label">System Prompt (Optional)</label>
+                            <div class="form-text mb-2">
+                                Guide the AI's behavior with a system prompt. This is sent before your main prompt.
+                            </div>
+                            {{ form.system_prompt }}
+                            {% if form.system_prompt.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ form.system_prompt.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="{{ form.max_tokens.id_for_label }}" class="form-label">Max Tokens</label>
+                                {{ form.max_tokens }}
+                                {% if form.max_tokens.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ form.max_tokens.errors }}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="{{ form.temperature.id_for_label }}" class="form-label">Temperature</label>
+                                <div class="form-text mb-2">
+                                    Higher values (0.7-1.0) make output more creative, lower values (0.2-0.5) make it more focused.
+                                </div>
+                                {{ form.temperature }}
+                                {% if form.temperature.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ form.temperature.errors }}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="{{ form.context_json.id_for_label }}" class="form-label">Context Variables (JSON)</label>
+                            <div class="form-text mb-2">
+                                Provide values for variables used in your prompt template.
+                            </div>
+                            {{ form.context_json }}
+                            {% if form.context_json.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ form.context_json.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="{{ form.document.id_for_label }}" class="form-label">Test with Document (Optional)</label>
+                            <div class="form-text mb-2">
+                                Select a document to include its content in the context.
+                            </div>
+                            {{ form.document }}
+                            {% if form.document.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ form.document.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-play me-2"></i> Run Prompt
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" id="saveTemplateBtn">
+                                <i class="fas fa-save me-2"></i> Save as Template
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Result Display -->
+            {% if result %}
+            <div class="card shadow-sm mt-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Result from {{ result.model_name }}</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Tokens Used</label>
+                        <div class="progress" style="height: 25px;">
+                            <div class="progress-bar bg-info" role="progressbar" 
+                                style="width: {% widthratio result.token_count|default:0 8000 100 %}%;" 
+                                aria-valuenow="{{ result.token_count|default:0 }}" 
+                                aria-valuemin="0" 
+                                aria-valuemax="8000">
+                                {{ result.token_count|default:0 }} tokens
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Generated Output</label>
+                        <div class="result-container">
+                            <pre style="white-space: pre-wrap;">{{ result.result_text }}</pre>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" 
+                                data-bs-target="#renderedPromptCollapse" aria-expanded="false">
+                            Show Rendered Prompt
+                        </button>
+                        <div class="collapse mt-2" id="renderedPromptCollapse">
+                            <div class="card card-body">
+                                <pre style="white-space: pre-wrap;">{{ result.rendered_prompt }}</pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="col-md-4">
+            <!-- Saved Templates -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0">Prompt Templates</h5>
+                </div>
+                <div class="card-body" style="max-height: 600px; overflow-y: auto;">
+                    {% if templates %}
+                        {% for template in templates %}
+                        <div class="card mb-3 template-card" data-template-id="{{ template.id }}">
+                            <div class="card-body">
+                                <h5 class="card-title">{{ template.name }}</h5>
+                                <p class="card-text small text-muted">{{ template.description|truncatechars:100 }}</p>
+                                <div class="mb-2">
+                                    {% for var in template.context_variables %}
+                                    <span class="variables-badge">{{ var }}</span>
+                                    {% endfor %}
+                                </div>
+                                <div class="d-flex justify-content-end">
+                                    <button class="btn btn-sm btn-outline-primary load-template" 
+                                        data-template-id="{{ template.id }}">
+                                        Use Template
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="alert alert-info">
+                            No saved templates yet. Create one by testing a prompt and clicking "Save as Template".
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Template Tips -->
+            <div class="card shadow-sm mt-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Tips for Effective Prompts</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item">
+                            <strong>Be specific</strong> - Clearly state what you want the AI to do
+                        </li>
+                        <li class="list-group-item">
+                            <strong>Use examples</strong> - Include examples of desired output format
+                        </li>
+                        <li class="list-group-item">
+                            <strong>Provide context</strong> - Use document content and metadata
+                        </li>
+                        <li class="list-group-item">
+                            <strong>Format</strong> - Request specific output formats like JSON or bullet points
+                        </li>
+                        <li class="list-group-item">
+                            <strong>Role prompting</strong> - Tell the AI to act as an expert in a specific domain
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Save Template Modal -->
+<div class="modal fade" id="saveTemplateModal" tabindex="-1" aria-labelledby="saveTemplateModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="saveTemplateModalLabel">Save as Template</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="saveTemplateForm">
+                    <div class="mb-3">
+                        <label for="templateName" class="form-label">Template Name</label>
+                        <input type="text" class="form-control" id="templateName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="templateDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="templateDescription" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="isPublic">
+                        <label class="form-check-label" for="isPublic">Make available to all users</label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="saveTemplateSubmit">Save Template</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/markdown/markdown.min.js"></script>
+
+<script>
+    $(document).ready(function() {
+        // Initialize CodeMirror for better editing experience
+        const promptEditor = CodeMirror.fromTextArea(document.getElementById('id_prompt_template'), {
+            mode: 'markdown',
+            theme: 'default',
+            lineNumbers: true,
+            lineWrapping: true
+        });
+
+        const systemPromptEditor = CodeMirror.fromTextArea(document.getElementById('id_system_prompt'), {
+            mode: 'markdown',
+            theme: 'default',
+            lineNumbers: true,
+            lineWrapping: true
+        });
+
+        const jsonEditor = CodeMirror.fromTextArea(document.getElementById('id_context_json'), {
+            mode: { name: 'javascript', json: true },
+            theme: 'default',
+            lineNumbers: true,
+            lineWrapping: true,
+            matchBrackets: true,
+            autoCloseBrackets: true
+        });
+
+        // Handle template selection
+        $('.load-template').on('click', function() {
+            const templateId = $(this).data('template-id');
+            
+            // AJAX call to fetch template details
+            $.ajax({
+                url: `/enhanced/ai/prompts/${templateId}/`,
+                type: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    promptEditor.setValue(data.prompt_template);
+                    systemPromptEditor.setValue(data.system_prompt || '');
+                    
+                    // Create a default context JSON with the template variables
+                    let contextObj = {};
+                    data.context_variables.forEach(variable => {
+                        contextObj[variable] = "Enter value here";
+                    });
+                    
+                    jsonEditor.setValue(JSON.stringify(contextObj, null, 2));
+                },
+                error: function(error) {
+                    console.error("Error loading template:", error);
+                    alert("Error loading template. Please try again.");
+                }
+            });
+        });
+
+        // Handle saving template
+        $('#saveTemplateBtn').on('click', function() {
+            $('#saveTemplateModal').modal('show');
+        });
+
+        $('#saveTemplateSubmit').on('click', function() {
+            const templateName = $('#templateName').val();
+            const templateDescription = $('#templateDescription').val();
+            const isPublic = $('#isPublic').is(':checked');
+            
+            if (!templateName) {
+                alert("Template name is required");
+                return;
+            }
+            
+            // Get current prompt and system prompt
+            const promptTemplate = promptEditor.getValue();
+            const systemPrompt = systemPromptEditor.getValue();
+            
+            // AJAX call to save template
+            $.ajax({
+                url: "{% url 'ai_prompt_template_create' %}",
+                type: 'POST',
+                data: {
+                    name: templateName,
+                    description: templateDescription,
+                    prompt_template: promptTemplate,
+                    system_prompt: systemPrompt,
+                    is_public: isPublic,
+                    csrfmiddlewaretoken: $('input[name=csrfmiddlewaretoken]').val()
+                },
+                success: function(response) {
+                    $('#saveTemplateModal').modal('hide');
+                    alert("Template saved successfully!");
+                    // Reload the page to show the new template
+                    location.reload();
+                },
+                error: function(error) {
+                    console.error("Error saving template:", error);
+                    alert("Error saving template. Please try again.");
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

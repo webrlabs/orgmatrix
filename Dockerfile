@@ -1,5 +1,5 @@
-# Use Python 3.10 as a base image
-FROM python:3.10-slim
+# Use Python 3.13 as a base image
+FROM python:3.13-slim
 
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -19,8 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install Python dependencies
 COPY requirements.txt /app/
 RUN pip install --upgrade pip \
-    && pip install -r requirements.txt \
-    && python -m spacy download en_core_web_sm
+    && pip install -r requirements.txt
 
 # Copy project
 COPY . /app/

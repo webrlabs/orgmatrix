@@ -1,0 +1,257 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ workflow.name }} - Workflow Details - OrgMatrix{% endblock %}
+
+{% block page_title %}{{ workflow.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .workflow-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: 0.5rem;
+        margin-bottom: 2rem;
+    }
+    
+    .step-card {
+        border-left: 4px solid #007bff;
+        margin-bottom: 1rem;
+        transition: all 0.3s ease;
+    }
+    
+    .step-card:hover {
+        transform: translateX(5px);
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    .step-number {
+        background-color: #007bff;
+        color: white;
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        margin-right: 1rem;
+    }
+    
+    .workflow-stats {
+        background-color: #f8f9fa;
+        border-radius: 0.5rem;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    
+    .instance-card {
+        border-left: 3px solid #6c757d;
+        margin-bottom: 1rem;
+    }
+    
+    .instance-pending {
+        border-left-color: #ffc107;
+    }
+    
+    .instance-completed {
+        border-left-color: #28a745;
+    }
+    
+    .instance-rejected {
+        border-left-color: #dc3545;
+    }
+    
+    .routing-type-display {
+        background-color: #e9ecef;
+        padding: 0.5rem 1rem;
+        border-radius: 0.25rem;
+        font-weight: 500;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Workflow Header -->
+    <div class="workflow-header">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h2 class="mb-2">{{ workflow.name }}</h2>
+                {% if workflow.description %}
+                    <p class="mb-0">{{ workflow.description }}</p>
+                {% endif %}
+            </div>
+            <div class="col-md-4 text-md-right">
+                <span class="badge badge-{% if workflow.is_active %}success{% else %}secondary{% endif %} badge-lg">
+                    {% if workflow.is_active %}Active{% else %}Inactive{% endif %}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Workflow Information -->
+        <div class="col-md-8">
+            <!-- Workflow Statistics -->
+            <div class="workflow-stats">
+                <h5 class="mb-3"><i class="fas fa-chart-bar mr-2"></i>Workflow Statistics</h5>
+                <div class="row text-center">
+                    <div class="col-md-3">
+                        <div class="h4 text-primary">{{ steps|length }}</div>
+                        <small class="text-muted">Workflow Steps</small>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="h4 text-info">{{ recent_instances|length }}</div>
+                        <small class="text-muted">Total Uses</small>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="h4 text-success">
+                            {% with completed_count=recent_instances|length %}{{ completed_count }}{% endwith %}
+                        </div>
+                        <small class="text-muted">Recent Activity</small>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="routing-type-display">
+                            {{ workflow.get_routing_type_display }}
+                        </div>
+                        <small class="text-muted">Routing Type</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Workflow Steps -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-list-ol mr-2"></i>Workflow Steps</h5>
+                </div>
+                <div class="card-body">
+                    {% if steps %}
+                        {% for step in steps %}
+                        <div class="step-card card">
+                            <div class="card-body">
+                                <div class="d-flex align-items-center">
+                                    <div class="step-number">{{ step.step_order }}</div>
+                                    <div class="flex-grow-1">
+                                        <h6 class="mb-1">{{ step.name }}</h6>
+                                        {% if step.description %}
+                                            <p class="text-muted small mb-2">{{ step.description }}</p>
+                                        {% endif %}
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <small class="text-muted">Role:</small>
+                                                <span class="badge badge-secondary">{{ step.role|default:"Any User" }}</span>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <small class="text-muted">Auto-assign:</small>
+                                                <span class="badge badge-{% if step.auto_assign %}success{% else %}warning{% endif %}">
+                                                    {% if step.auto_assign %}Yes{% else %}Manual{% endif %}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-info-circle fa-2x text-muted mb-3"></i>
+                            <h6>No Steps Defined</h6>
+                            <p class="text-muted">This workflow doesn't have any steps configured yet.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-md-4">
+            <!-- Workflow Metadata -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-info-circle mr-2"></i>Workflow Information</h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <small class="text-muted">Created by:</small><br>
+                        <strong>{{ workflow.created_by.name }}</strong>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted">Created:</small><br>
+                        <small>{{ workflow.created_at|date:"M j, Y g:i A" }}</small>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted">Last modified:</small><br>
+                        <small>{{ workflow.updated_at|date:"M j, Y g:i A" }}</small>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted">Routing Type:</small><br>
+                        <span class="badge badge-{% if workflow.routing_type == 'series' %}primary{% elif workflow.routing_type == 'parallel' %}info{% else %}warning{% endif %}">
+                            {{ workflow.get_routing_type_display }}
+                        </span>
+                    </div>
+                    <div class="mb-0">
+                        <small class="text-muted">Status:</small><br>
+                        <span class="badge badge-{% if workflow.is_active %}success{% else %}secondary{% endif %}">
+                            {% if workflow.is_active %}Active{% else %}Inactive{% endif %}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity -->
+            {% if recent_instances %}
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-clock mr-2"></i>Recent Activity</h6>
+                </div>
+                <div class="card-body">
+                    {% for instance in recent_instances %}
+                    <div class="instance-card card instance-{{ instance.status }}">
+                        <div class="card-body p-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">{{ instance.document.title|truncatechars:30 }}</h6>
+                                    <small class="text-muted">{{ instance.initiated_by.name }}</small>
+                                </div>
+                                <div class="text-right">
+                                    <span class="badge badge-{% if instance.status == 'completed' %}success{% elif instance.status == 'rejected' %}danger{% else %}warning{% endif %}">
+                                        {{ instance.get_status_display }}
+                                    </span>
+                                    <br>
+                                    <small class="text-muted">{{ instance.initiated_at|date:"M j" }}</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    
+                    <div class="text-center mt-3">
+                        <a href="{% url 'workflow_instance_list' %}?workflow={{ workflow.id }}" class="btn btn-sm btn-outline-primary">
+                            View All Instances
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Actions -->
+            <div class="card mt-3">
+                <div class="card-body">
+                    <h6 class="mb-3">Actions</h6>
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'workflow_list' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left mr-2"></i>Back to Workflows
+                        </a>
+                        <a href="{% url 'workflow_instance_list' %}" class="btn btn-outline-info">
+                            <i class="fas fa-list mr-2"></i>View All Instances
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

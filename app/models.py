@@ -417,3 +417,317 @@ class DocumentApproval(models.Model):
         ordering = ['-requested_at']
         verbose_name = "Document Approval"
         verbose_name_plural = "Document Approvals"
+
+# Document Routing and Workflow Models
+
+class DocumentWorkflow(models.Model):
+    """Model for defining document approval workflows"""
+    WORKFLOW_TYPE_CHOICES = (
+        ('series', 'Series (Sequential)'),
+        ('parallel', 'Parallel (Concurrent)'),
+        ('mixed', 'Mixed (Series + Parallel)'),
+    )
+    
+    name = models.CharField(max_length=255, help_text="Name of the workflow")
+    description = models.TextField(blank=True, help_text="Description of when to use this workflow")
+    workflow_type = models.CharField(max_length=20, choices=WORKFLOW_TYPE_CHOICES, default='series')
+    is_active = models.BooleanField(default=True, help_text="Whether this workflow is available for use")
+    is_template = models.BooleanField(default=False, help_text="Whether this is a reusable template")
+    created_by = models.ForeignKey(Person, on_delete=models.CASCADE, related_name='created_workflows')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    def __str__(self):
+        return self.name
+    
+    @property
+    def total_steps(self):
+        """Get total number of steps in workflow"""
+        return self.steps.count()
+    
+    @property
+    def estimated_days(self):
+        """Calculate estimated completion time based on step durations"""
+        if self.workflow_type == 'series':
+            return self.steps.aggregate(total=models.Sum('days_to_complete'))['total'] or 0
+        else:
+            return self.steps.aggregate(max_days=models.Max('days_to_complete'))['max_days'] or 0
+    
+    class Meta:
+        ordering = ['name']
+        verbose_name = "Document Workflow"
+        verbose_name_plural = "Document Workflows"
+
+class WorkflowStep(models.Model):
+    """Model for individual steps in a workflow with AI action block support"""
+    STEP_TYPE_CHOICES = (
+        ('review', 'Review'),
+        ('approval', 'Approval'),
+        ('notification', 'Notification'),
+        ('conditional', 'Conditional'),
+        ('ai_action', 'AI Action Block'),
+        ('document_upload', 'Document Upload'),
+    )
+    
+    workflow = models.ForeignKey(DocumentWorkflow, on_delete=models.CASCADE, related_name='steps')
+    name = models.CharField(max_length=255, help_text="Name of this step")
+    description = models.TextField(blank=True, help_text="Description of what this step entails")
+    step_order = models.PositiveIntegerField(help_text="Order of this step in the workflow")
+    step_type = models.CharField(max_length=20, choices=STEP_TYPE_CHOICES, default='approval')
+    is_required = models.BooleanField(default=True, help_text="Whether this step is required")
+    days_to_complete = models.PositiveIntegerField(default=3, help_text="Expected days to complete this step")
+    auto_escalate = models.BooleanField(default=False, help_text="Auto-escalate if deadline is missed")
+    escalation_days = models.PositiveIntegerField(default=1, help_text="Days after deadline to escalate")
+    
+    # Parallel step grouping
+    parallel_group = models.CharField(max_length=50, blank=True, help_text="Group ID for parallel steps")
+    
+    # Approval specific fields
+    assignee = models.ForeignKey(
+        Person,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approval_steps',
+        help_text="Default assignee for approval steps"
+    )
+
+    # Notification specific fields
+    notification_recipients = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of Person IDs to notify for notification steps"
+    )
+    notification_subject = models.CharField(max_length=200, blank=True)
+    notification_message = models.TextField(blank=True)
+
+    # AI Action Block specific fields
+    ai_prompt = models.TextField(blank=True, help_text="AI prompt template for AI action blocks")
+    ai_system_prompt = models.TextField(blank=True, help_text="Optional system prompt for AI action blocks")
+    ai_context_mapping = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="JSON mapping of context variables for AI prompts"
+    )
+    ai_max_tokens = models.PositiveIntegerField(
+        default=2000, 
+        help_text="Maximum tokens for AI response",
+        null=True,
+        blank=True
+    )
+    ai_temperature = models.FloatField(
+        default=0.7, 
+        help_text="AI sampling temperature (0.0-1.0)",
+        null=True,
+        blank=True
+    )
+    
+    # Document Upload specific fields
+    upload_file_types = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Allowed file types for document upload steps"
+    )
+    upload_required = models.BooleanField(
+        default=True,
+        help_text="Whether file upload is required for this step"
+    )
+    
+    # Conditional logic fields
+    condition_logic = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="JSON configuration for conditional step logic"
+    )
+    
+    def __str__(self):
+        return f"{self.workflow.name} - Step {self.step_order}: {self.name}"
+    
+    @property
+    def is_ai_action(self):
+        """Check if this is an AI action block"""
+        return self.step_type == 'ai_action'
+    
+    @property
+    def is_document_upload(self):
+        """Check if this is a document upload step"""
+        return self.step_type == 'document_upload'
+    
+    @property
+    def has_conditional_logic(self):
+        """Check if this step has conditional logic"""
+        return self.step_type == 'conditional' and bool(self.condition_logic)
+    
+    def validate_ai_prompt(self, context=None):
+        """Validate the AI prompt template"""
+        if not self.is_ai_action or not self.ai_prompt:
+            return {"valid": False, "error": "No AI prompt defined"}
+        
+        from .llm.executor import get_llm_executor
+        executor = get_llm_executor()
+        return executor.validate_prompt(self.ai_prompt, context)
+    
+    class Meta:
+        ordering = ['workflow', 'step_order']
+        unique_together = ('workflow', 'step_order')
+        verbose_name = "Workflow Step"
+        verbose_name_plural = "Workflow Steps"
+
+class DocumentWorkflowInstance(models.Model):
+    """Model for tracking instances of workflows applied to documents"""
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('in_progress', 'In Progress'),
+        ('completed', 'Completed'),
+        ('rejected', 'Rejected'),
+        ('cancelled', 'Cancelled'),
+    )
+    
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='workflow_instances')
+    workflow = models.ForeignKey(DocumentWorkflow, on_delete=models.CASCADE, related_name='instances')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    current_step = models.ForeignKey(WorkflowStep, on_delete=models.SET_NULL, null=True, blank=True, related_name='current_instances')
+    initiated_by = models.ForeignKey(Person, on_delete=models.CASCADE, related_name='initiated_workflows')
+    priority = models.CharField(max_length=20, choices=[
+        ('low', 'Low'),
+        ('normal', 'Normal'),
+        ('high', 'High'),
+        ('urgent', 'Urgent'),
+    ], default='normal')
+    due_date = models.DateTimeField(null=True, blank=True, help_text="Overall due date for workflow completion")
+    initiated_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    
+    def __str__(self):
+        return f"{self.document.title} - {self.workflow.name}"
+    
+    @property
+    def is_overdue(self):
+        """Check if workflow is overdue"""
+        if self.due_date and self.status not in ['completed', 'cancelled', 'rejected']:
+            return timezone.now() > self.due_date
+        return False
+    
+    @property
+    def progress_percentage(self):
+        """Calculate workflow completion percentage"""
+        total_assignments = self.assignments.count()
+        if total_assignments == 0:
+            return 0
+        completed_assignments = self.assignments.filter(status__in=['approved', 'rejected']).count()
+        return int((completed_assignments / total_assignments) * 100)
+    
+    class Meta:
+        ordering = ['-initiated_at']
+        verbose_name = "Document Workflow Instance"
+        verbose_name_plural = "Document Workflow Instances"
+
+class WorkflowAssignment(models.Model):
+    """Model for tracking individual assignments within a workflow"""
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('in_progress', 'In Progress'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+        ('skipped', 'Skipped'),
+        ('escalated', 'Escalated'),
+    )
+    
+    workflow_instance = models.ForeignKey(DocumentWorkflowInstance, on_delete=models.CASCADE, related_name='assignments')
+    workflow_step = models.ForeignKey(WorkflowStep, on_delete=models.CASCADE, related_name='assignments')
+    assigned_to = models.ForeignKey(Person, on_delete=models.CASCADE, related_name='workflow_assignments')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    justification = models.TextField(blank=True, help_text="Reason for approval/rejection")
+    
+    # Timing
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    due_date = models.DateTimeField(help_text="Due date for this assignment")
+    completed_at = models.DateTimeField(null=True, blank=True)
+    
+    # Escalation
+    escalated_to = models.ForeignKey(Person, on_delete=models.SET_NULL, null=True, blank=True, related_name='escalated_assignments')
+    escalation_reason = models.TextField(blank=True)
+    
+    def __str__(self):
+        return f"{self.assigned_to.name} - {self.workflow_step.name} ({self.get_status_display()})"
+    
+    @property
+    def is_overdue(self):
+        """Check if assignment is overdue"""
+        if self.status in ['approved', 'rejected', 'skipped']:
+            return False
+        return timezone.now() > self.due_date
+    
+    @property
+    def days_overdue(self):
+        """Calculate number of days overdue"""
+        if not self.is_overdue:
+            return 0
+        return (timezone.now() - self.due_date).days
+    
+    class Meta:
+        ordering = ['due_date']
+        unique_together = ('workflow_instance', 'workflow_step', 'assigned_to')
+        verbose_name = "Workflow Assignment"
+        verbose_name_plural = "Workflow Assignments"
+
+class ApprovalTask(models.Model):
+    """Model for approval tasks that appear on employee dashboards"""
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('in_progress', 'In Progress'),
+        ('completed', 'Completed'),
+        ('overdue', 'Overdue'),
+    )
+    
+    PRIORITY_CHOICES = (
+        ('low', 'Low'),
+        ('normal', 'Normal'),
+        ('high', 'High'),
+        ('urgent', 'Urgent'),
+    )
+    
+    # Link to workflow assignment
+    workflow_assignment = models.OneToOneField(WorkflowAssignment, on_delete=models.CASCADE, related_name='approval_task')
+    
+    # Task details
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    assigned_to = models.ForeignKey(Person, on_delete=models.CASCADE, related_name='approval_tasks')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    priority = models.CharField(max_length=20, choices=PRIORITY_CHOICES, default='normal')
+
+    # Timing
+    created_at = models.DateTimeField(auto_now_add=True)
+    due_date = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.title} - {self.get_status_display()}"
+
+    @property
+    def document(self):
+        """The document this approval task relates to"""
+        return self.workflow_assignment.workflow_instance.document
+
+    @property
+    def is_overdue(self):
+        """Check if the task is past its due date and still open"""
+        if self.status in ['completed'] or not self.due_date:
+            return False
+        return timezone.now() > self.due_date
+
+    def mark_completed(self, justification=''):
+        """Mark this approval task as completed"""
+        self.status = 'completed'
+        self.completed_at = timezone.now()
+        if justification:
+            self.description = f"{self.description}\n\nDecision justification: {justification}".strip()
+        self.save()
+
+
+# Execution-tracking models (EnhancedWorkflowExecution, StepExecutionLog,
+# AIActionResult, AIPromptTemplate, WorkflowAnalytics) live in
+# enhanced_workflow_models.py. Importing the module here guarantees Django
+# registers those models whenever app.models is loaded.
+from . import enhanced_workflow_models  # noqa: E402,F401

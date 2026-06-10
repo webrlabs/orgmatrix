@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Workflow Dashboard - OrgMatrix{% endblock %}
+
+{% block page_title %}Workflow Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-card {
+        border: none;
+        border-radius: 0.75rem;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+    }
+    
+    .dashboard-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 15px rgba(0, 0, 0, 0.15);
+    }
+    
+    .stat-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        text-align: center;
+        padding: 2rem;
+    }
+    
+    .stat-number {
+        font-size: 2.5rem;
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+    }
+    
+    .stat-label {
+        font-size: 0.9rem;
+        opacity: 0.9;
+    }
+    
+    .quick-action-card {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        color: white;
+        text-align: center;
+        padding: 1.5rem;
+    }
+    
+    .activity-item {
+        border-left: 4px solid #007bff;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        background-color: #f8f9fa;
+        border-radius: 0.25rem;
+    }
+    
+    .activity-pending {
+        border-left-color: #ffc107;
+    }
+    
+    .activity-completed {
+        border-left-color: #28a745;
+    }
+    
+    .activity-overdue {
+        border-left-color: #dc3545;
+    }
+    
+    .chart-container {
+        position: relative;
+        height: 300px;
+    }
+    
+    .empty-state {
+        text-align: center;
+        padding: 2rem;
+        color: #6c757d;
+    }
+    
+    .btn-dashboard {
+        border-radius: 0.5rem;
+        padding: 0.75rem 1.5rem;
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Workflow Dashboard</h2>
+            <p class="text-muted mb-0">Overview of your workflow activities and system performance</p>
+        </div>
+        <div>
+            <a href="{% url 'workflow_analytics' %}" class="btn btn-outline-info btn-dashboard mr-2">
+                <i class="fas fa-chart-line mr-2"></i>Analytics
+            </a>
+            <a href="{% url 'workflow_list' %}" class="btn btn-primary btn-dashboard">
+                <i class="fas fa-sitemap mr-2"></i>Manage Workflows
+            </a>
+        </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card dashboard-card stat-card">
+                <div class="stat-number">{{ pending_tasks }}</div>
+                <div class="stat-label">Pending Tasks</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card dashboard-card stat-card" style="background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);">
+                <div class="stat-number">{{ overdue_tasks }}</div>
+                <div class="stat-label">Overdue Tasks</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card dashboard-card stat-card" style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);">
+                <div class="stat-number">{{ initiated_workflows }}</div>
+                <div class="stat-label">Your Workflows</div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card dashboard-card stat-card" style="background: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%);">
+                <div class="stat-number">{{ active_workflows }}</div>
+                <div class="stat-label">Active Workflows</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Left Column -->
+        <div class="col-md-8">
+            <!-- Your Approval Tasks -->
+            <div class="card dashboard-card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-tasks mr-2"></i>Your Approval Tasks</h5>
+                    <a href="{% url 'approval_task_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+                </div>
+                <div class="card-body">
+                    {% if recent_tasks %}
+                        {% for task in recent_tasks %}
+                        <div class="activity-item activity-{% if task.is_overdue %}overdue{% elif task.status == 'completed' %}completed{% else %}pending{% endif %}">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">{{ task.title }}</h6>
+                                    <p class="text-muted small mb-1">{{ task.document.title }}</p>
+                                    <small class="text-muted">
+                                        Due: {{ task.due_date|date:"M j, Y" }}
+                                        {% if task.is_overdue %}
+                                            <span class="text-danger ml-2">(Overdue)</span>
+                                        {% endif %}
+                                    </small>
+                                </div>
+                                <div class="text-right">
+                                    <span class="badge badge-{% if task.priority == 'urgent' %}warning{% elif task.priority == 'high' %}danger{% else %}secondary{% endif %}">
+                                        {{ task.get_priority_display }}
+                                    </span>
+                                    {% if task.status == 'pending' %}
+                                        <br><a href="{% url 'approval_task_detail' task.id %}" class="btn btn-sm btn-primary mt-1">
+                                            Review
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state">
+                            <i class="fas fa-check-circle fa-2x mb-2"></i>
+                            <h6>All caught up!</h6>
+                            <p class="mb-0">You have no pending approval tasks.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Recently Initiated Workflows -->
+            <div class="card dashboard-card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-clock mr-2"></i>Recently Initiated</h5>
+                    <a href="{% url 'workflow_instance_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+                </div>
+                <div class="card-body">
+                    {% if recent_initiated %}
+                        {% for instance in recent_initiated %}
+                        <div class="activity-item activity-{% if instance.status == 'completed' %}completed{% elif instance.status == 'rejected' %}overdue{% else %}pending{% endif %}">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">{{ instance.document.title }}</h6>
+                                    <p class="text-muted small mb-1">Workflow: {{ instance.workflow.name }}</p>
+                                    <small class="text-muted">{{ instance.initiated_at|date:"M j, Y g:i A" }}</small>
+                                </div>
+                                <div class="text-right">
+                                    <span class="badge badge-{% if instance.status == 'completed' %}success{% elif instance.status == 'rejected' %}danger{% else %}warning{% endif %}">
+                                        {{ instance.get_status_display }}
+                                    </span>
+                                    <br><a href="{% url 'workflow_instance_detail' instance.pk %}" class="btn btn-sm btn-outline-secondary mt-1">
+                                        Details
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state">
+                            <i class="fas fa-plus-circle fa-2x mb-2"></i>
+                            <h6>No recent workflows</h6>
+                            <p class="mb-0">Start by routing a document for approval.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="col-md-4">
+            <!-- Quick Actions -->
+            <div class="card dashboard-card quick-action-card mb-4">
+                <div class="card-body">
+                    <h5 class="mb-3"><i class="fas fa-bolt mr-2"></i>Quick Actions</h5>
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'document_list' %}" class="btn btn-light btn-dashboard">
+                            <i class="fas fa-file-upload mr-2"></i>Route Document
+                        </a>
+                        <a href="{% url 'workflow_create' %}" class="btn btn-light btn-dashboard">
+                            <i class="fas fa-plus mr-2"></i>Create Workflow
+                        </a>
+                        <a href="{% url 'approval_task_list' %}" class="btn btn-light btn-dashboard">
+                            <i class="fas fa-clipboard-check mr-2"></i>My Tasks
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Overview -->
+            <div class="card dashboard-card">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-info-circle mr-2"></i>System Overview</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center mb-3">
+                        <div class="col-6">
+                            <div class="h4 text-primary">{{ pending_tasks }}</div>
+                            <small class="text-muted">Pending</small>
+                        </div>
+                        <div class="col-6">
+                            <div class="h4 text-{% if overdue_tasks > 0 %}danger{% else %}success{% endif %}">{{ overdue_tasks }}</div>
+                            <small class="text-muted">Overdue</small>
+                        </div>
+                    </div>
+                    
+                    <div class="progress mb-3" style="height: 8px;">
+                        {% with total_tasks=pending_tasks|add:overdue_tasks %}
+                            {% if total_tasks > 0 %}
+                                <div class="progress-bar bg-success" style="width: {% widthratio pending_tasks total_tasks 100 %}%"></div>
+                                <div class="progress-bar bg-danger" style="width: {% widthratio overdue_tasks total_tasks 100 %}%"></div>
+                            {% else %}
+                                <div class="progress-bar bg-success" style="width: 100%"></div>
+                            {% endif %}
+                        {% endwith %}
+                    </div>
+                    
+                    <div class="text-center">
+                        <small class="text-muted">
+                            {% if overdue_tasks == 0 %}
+                                <i class="fas fa-check-circle text-success mr-1"></i>All tasks on track
+                            {% else %}
+                                <i class="fas fa-exclamation-triangle text-warning mr-1"></i>{{ overdue_tasks }} task{{ overdue_tasks|pluralize }} overdue
+                            {% endif %}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -48,6 +48,16 @@
         background-color: rgba(0, 123, 255, 0.1);
         border: 2px dashed #007bff;
     }
+    .approval-task-card {
+        border-left: 4px solid #007bff;
+        margin-bottom: 10px;
+    }
+    .overdue-task {
+        border-left-color: #dc3545;
+    }
+    .urgent-task {
+        border-left-color: #ffc107;
+    }
 </style>
 {% endblock %}
 
@@ -232,6 +242,7 @@
             <div>
                 <a href="{% url 'person_detail' person.id %}" class="btn btn-secondary">View Profile</a>
                 <a href="{% url 'log_work_hours' person.id %}" class="btn btn-primary">Log Work Hours</a>
+                <a href="{% url 'approval_task_list' %}" class="btn btn-info">My Approval Tasks</a>
             </div>
         </div>
     </div>
@@ -239,7 +250,7 @@
 
 <!-- Dashboard Summary Stats -->
 <div class="row mb-4">
-    <div class="col-md-3">
+    <div class="col-md-2">
         <div class="card stats-card">
             <div class="card-body">
                 <h3 class="card-title">{{ total_hours_allocated }}</h3>
@@ -247,7 +258,7 @@
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
         <div class="card stats-card">
             <div class="card-body">
                 <h3 class="card-title">{{ total_hours_worked|floatformat:1 }}</h3>
@@ -255,7 +266,7 @@
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
         <div class="card stats-card">
             <div class="card-body">
                 <h3 class="card-title">{{ fte_percentage|floatformat:1 }}%</h3>
@@ -263,15 +274,72 @@
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
         <div class="card stats-card">
             <div class="card-body">
-                <h3 class="card-title">{{ task_completion_rate|floatformat:0 }}</h3>
-                TASK COMPLETION RATE
+                <h3 class="card-title text-primary">{{ approval_tasks_count }}</h3>
+                PENDING APPROVALS
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stats-card">
+            <div class="card-body">
+                <h3 class="card-title {% if overdue_count > 0 %}text-danger{% else %}text-success{% endif %}">{{ overdue_count }}</h3>
+                OVERDUE APPROVALS
             </div>
         </div>
     </div>
 </div>
+
+<!-- Approval Tasks Section -->
+{% if pending_approval_tasks %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">
+                    <i class="fas fa-tasks mr-2"></i>Pending Approval Tasks
+                </h4>
+                <a href="{% url 'approval_task_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for task in pending_approval_tasks|slice:":4" %}
+                    <div class="col-md-6 mb-3">
+                        <div class="card approval-task-card {% if task.is_overdue %}overdue-task{% elif task.priority == 'urgent' %}urgent-task{% endif %}">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h6 class="card-title mb-0">{{ task.title }}</h6>
+                                    <span class="badge badge-{% if task.priority == 'urgent' %}warning{% elif task.priority == 'high' %}danger{% else %}secondary{% endif %}">
+                                        {{ task.get_priority_display }}
+                                    </span>
+                                </div>
+                                <p class="text-muted small mb-2">{{ task.document.title }}</p>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-muted">
+                                        Due: {{ task.due_date|date:"M j, Y" }}
+                                        {% if task.is_overdue %}
+                                            <span class="text-danger">(Overdue)</span>
+                                        {% endif %}
+                                    </small>
+                                    <a href="{% url 'approval_task_detail' task.id %}" class="btn btn-sm btn-primary">Review</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% if pending_approval_tasks|length > 4 %}
+                <div class="text-center">
+                    <small class="text-muted">{{ pending_approval_tasks|length|add:"-4" }} more approval tasks...</small>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <!-- Skill Gaps -->
 {% if skill_gaps %}

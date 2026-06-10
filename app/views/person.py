@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.views.generic import ListView, DetailView, UpdateView, DeleteView
 
 from ..models import Person, Match, Task, TaskMatch
+from ..forms import PersonForm
 
 class PersonListView(LoginRequiredMixin, ListView): # Add LoginRequiredMixin
     """View for listing all personnel profiles"""
@@ -55,22 +56,15 @@ class PersonDetailView(LoginRequiredMixin, DetailView):
 class PersonUpdateView(LoginRequiredMixin, UpdateView):
     """View for editing a person's profile"""
     model = Person
-    form_class = None  # Will be set below
+    form_class = PersonForm
     template_name = 'app/person_form.html'
-    
+
     def get_success_url(self):
         return reverse('person_detail', kwargs={'pk': self.object.pk})
-    
+
     def form_valid(self, form):
         messages.success(self.request, f'Profile for {form.instance.name} updated successfully.')
         return super().form_valid(form)
-
-    # Import PersonEditForm inside the class to avoid circular imports
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        # Import here to avoid circular imports
-        from ..forms import PersonEditForm
-        self.__class__.form_class = PersonEditForm
 
 class PersonDeleteView(LoginRequiredMixin, DeleteView):
     """View for deleting a person's profile"""

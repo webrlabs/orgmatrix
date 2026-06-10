@@ -28,25 +28,48 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('SECRET_KEY')
+if not SECRET_KEY:
+    raise RuntimeError(
+        "The SECRET_KEY environment variable must be set in production. "
+        "Generate one with:\n"
+        "  python -c \"from django.core.management.utils import get_random_secret_key; "
+        "print(get_random_secret_key())\""
+    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+DEBUG = config('DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = [
-    'orgmatrix-15f827324ad8.herokuapp.com',
+# ALLOWED_HOSTS comes from a comma-separated env var. We always also allow the
+# platform's wildcard subdomain so a new dyno hostname never triggers
+# DisallowedHost again. Set ALLOWED_HOSTS in your platform's config to lock this
+# down to your exact domain(s).
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()]
+for _wildcard in ('.herokuapp.com', '.onrender.com', '.railway.app'):
+    if _wildcard not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_wildcard)
+
+# CSRF trusted origins must be full scheme://host. Mirror ALLOWED_HOSTS,
+# translating a leading-dot wildcard host into a CSRF wildcard origin.
+CSRF_TRUSTED_ORIGINS = [
+    (f"https://*{h}" if h.startswith('.') else f"https://{h}")
+    for h in ALLOWED_HOSTS
 ]
-
-# CSRF settings for Heroku domain
-CSRF_TRUSTED_ORIGINS = ['https://orgmatrix-15f827324ad8.herokuapp.com']
 
 # Security settings for production
 # HTTPS/SSL settings
 SECURE_SSL_REDIRECT = True
+# Heroku/Render/Railway terminate TLS at their router and forward over HTTP with
+# this header. Without it, request.is_secure() is always False and
+# SECURE_SSL_REDIRECT causes an infinite redirect loop.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 31536000  # 1 year
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
+
+# Base URL used when building absolute links in notification emails
+SITE_URL = os.environ.get('SITE_URL', '')
 
 # Ensure correct static file storage for production
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'

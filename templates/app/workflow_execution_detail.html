@@ -1,0 +1,345 @@
+{% extends 'base.html' %}
+
+{% block title %}Workflow Execution - {{ execution.workflow_instance.document.title }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-3">Workflow Execution Details</h1>
+            <h5 class="text-muted">{{ execution.workflow_instance.workflow.name }}</h5>
+        </div>
+        <div class="col-md-4 text-md-end">
+            {% if execution.status == 'failed' and execution.can_retry %}
+            <form method="post" action="{% url 'retry_workflow_execution' execution_id=execution.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-warning">Retry Execution</button>
+            </form>
+            {% endif %}
+            
+            {% if execution.status == 'running' or execution.status == 'pending' %}
+            <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#cancelModal">
+                Cancel Execution
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Execution Overview</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-2">
+                        <div class="col-md-4 fw-bold">Status:</div>
+                        <div class="col-md-8">
+                            {% if execution.status == 'pending' %}
+                                <span class="badge bg-secondary">Pending</span>
+                            {% elif execution.status == 'running' %}
+                                <span class="badge bg-primary">Running</span>
+                            {% elif execution.status == 'completed' %}
+                                <span class="badge bg-success">Completed</span>
+                            {% elif execution.status == 'failed' %}
+                                <span class="badge bg-danger">Failed</span>
+                            {% elif execution.status == 'cancelled' %}
+                                <span class="badge bg-warning text-dark">Cancelled</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-2">
+                        <div class="col-md-4 fw-bold">Document:</div>
+                        <div class="col-md-8">
+                            <a href="{% url 'document_detail' pk=execution.workflow_instance.document.id %}">
+                                {{ execution.workflow_instance.document.title }}
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-2">
+                        <div class="col-md-4 fw-bold">Workflow:</div>
+                        <div class="col-md-8">
+                            <a href="{% url 'workflow_detail' pk=execution.workflow_instance.workflow.id %}">
+                                {{ execution.workflow_instance.workflow.name }}
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-2">
+                        <div class="col-md-4 fw-bold">Started by:</div>
+                        <div class="col-md-8">
+                            {{ execution.workflow_instance.initiated_by.name }}
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-2">
+                        <div class="col-md-4 fw-bold">Started at:</div>
+                        <div class="col-md-8">
+                            {{ execution.started_at|default:"Not started yet" }}
+                        </div>
+                    </div>
+                    
+                    {% if execution.completed_at %}
+                    <div class="row mb-2">
+                        <div class="col-md-4 fw-bold">Completed at:</div>
+                        <div class="col-md-8">
+                            {{ execution.completed_at }}
+                        </div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-md-4 fw-bold">Duration:</div>
+                        <div class="col-md-8">
+                            {{ execution.completed_at|timeuntil:execution.started_at }}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if execution.error_message %}
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <div class="alert alert-danger">
+                                <h6 class="alert-heading">Error:</h6>
+                                <p class="mb-0">{{ execution.error_message }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Execution Progress</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-12">
+                            <div class="progress" style="height: 25px;">
+                                <div class="progress-bar bg-success" role="progressbar" style="width: {{ execution.progress_percentage }}%;" 
+                                    aria-valuenow="{{ execution.progress_percentage }}" aria-valuemin="0" aria-valuemax="100">
+                                    {{ execution.progress_percentage }}%
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h3>{{ total_steps }}</h3>
+                                    <p class="mb-0">Total Steps</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h3>{{ completed_steps }}</h3>
+                                    <p class="mb-0">Completed Steps</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h3>{{ ai_steps }}</h3>
+                                    <p class="mb-0">AI Steps</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h3>{{ failed_steps }}</h3>
+                                    <p class="mb-0">Failed Steps</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Execution Steps</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Order</th>
+                            <th>Step</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Started</th>
+                            <th>Completed</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in step_logs %}
+                        <tr>
+                            <td>{{ log.step_order }}</td>
+                            <td>{{ log.step.name }}</td>
+                            <td>
+                                {% if log.step.is_ai_action %}
+                                    <span class="badge bg-info">AI Action</span>
+                                {% elif log.step.step_type == 'approval' %}
+                                    <span class="badge bg-warning text-dark">Approval</span>
+                                {% elif log.step.step_type == 'document_upload' %}
+                                    <span class="badge bg-secondary">Document Upload</span>
+                                {% elif log.step.step_type == 'notification' %}
+                                    <span class="badge bg-light text-dark">Notification</span>
+                                {% elif log.step.step_type == 'conditional' %}
+                                    <span class="badge bg-dark">Conditional</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ log.step.get_step_type_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if log.status == 'pending' %}
+                                    <span class="badge bg-secondary">Pending</span>
+                                {% elif log.status == 'running' %}
+                                    <span class="badge bg-primary">Running</span>
+                                {% elif log.status == 'completed' %}
+                                    <span class="badge bg-success">Completed</span>
+                                {% elif log.status == 'failed' %}
+                                    <span class="badge bg-danger">Failed</span>
+                                {% elif log.status == 'skipped' %}
+                                    <span class="badge bg-warning text-dark">Skipped</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ log.started_at|date:"M d, Y H:i" }}</td>
+                            <td>{{ log.completed_at|date:"M d, Y H:i"|default:"-" }}</td>
+                            <td>
+                                {% if log.step.is_ai_action and log.id in ai_results %}
+                                <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#aiResultModal{{ log.id }}">
+                                    AI Result
+                                </button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Execution Context</h5>
+        </div>
+        <div class="card-body">
+            <pre class="p-3 bg-light rounded"><code>{{ execution.execution_context|pprint }}</code></pre>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Modal -->
+<div class="modal fade" id="cancelModal" tabindex="-1" aria-labelledby="cancelModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cancelModalLabel">Cancel Workflow Execution</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" action="{% url 'cancel_workflow_execution' execution_id=execution.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p>Are you sure you want to cancel this workflow execution?</p>
+                    <div class="mb-3">
+                        <label for="reason" class="form-label">Reason (optional)</label>
+                        <textarea class="form-control" id="reason" name="reason" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-danger">Cancel Execution</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- AI Result Modals -->
+{% for log in step_logs %}
+    {% if log.step.is_ai_action and log.id in ai_results %}
+    <div class="modal fade" id="aiResultModal{{ log.id }}" tabindex="-1" aria-labelledby="aiResultModalLabel{{ log.id }}" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="aiResultModalLabel{{ log.id }}">AI Result - {{ log.step.name }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    {% with result=ai_results|get_item:log.id %}
+                    <h6>Prompt:</h6>
+                    <pre class="p-3 bg-light rounded"><code>{{ result.prompt_rendered }}</code></pre>
+                    
+                    <h6>Response:</h6>
+                    <div class="p-3 bg-light rounded mb-3">
+                        {{ result.raw_response|linebreaks }}
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6 class="card-title">Model</h6>
+                                    <p class="card-text">{{ result.model_used }}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6 class="card-title">Tokens Used</h6>
+                                    <p class="card-text">{{ result.token_count|default:"Not available" }}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6 class="card-title">Execution Time</h6>
+                                    <p class="card-text">{{ result.execution_time|floatformat:2 }} seconds</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endwith %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        {% if execution.status == 'running' %}
+        // Auto-refresh the page every 10 seconds if the execution is running
+        setTimeout(function() {
+            location.reload();
+        }, 10000);
+        {% endif %}
+    });
+</script>
+{% endblock %}

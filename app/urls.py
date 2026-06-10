@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_required
@@ -22,13 +22,15 @@ from app.views.matching import (
     compute_all_matches)
 from app.views.chart import (
     org_chart_view, project_gantt_view, project_gantt_data,
-    gantt_item_handler, gantt_link_handler) # Added gantt_item_handler and gantt_link_handler
+    gantt_item_handler, gantt_link_handler)
 from app.views.employee_dashboard import (
     employee_dashboard, log_work_hours)
 from app.views.document import (
     DocumentListView, DocumentDetailView, DocumentCreateView, DocumentUpdateView,
     DocumentDeleteView, DocumentApprovalRequestView, DocumentApprovalReviewView,
     DocumentDownloadView, DocumentTagCreateView)
+
+# Workflow views are imported in urls_workflow.py
 
 from .chat import chat_interface, process_chat_message
 
@@ -78,7 +80,7 @@ urlpatterns = [
     # Org-char
     path('org-chart/', login_required(org_chart_view), name='org_chart'),
     path('project_gantt/<int:pk>/', login_required(project_gantt_view), name='project_gantt'),
-    path('project_gantt_data/<int:project_id>/', login_required(project_gantt_data), name='project_gantt_data'), # Changed pk to project_id for consistency
+    path('project_gantt_data/<int:project_id>/', login_required(project_gantt_data), name='project_gantt_data'),
 
     # Gantt DataProcessor endpoints
     path('project/<int:project_id>/gantt/item_handler/', login_required(gantt_item_handler), name='gantt_item_handler'),
@@ -108,6 +110,9 @@ urlpatterns = [
     path('document/<int:pk>/request-approval/', DocumentApprovalRequestView.as_view(), name='document_request_approval'),
     path('document/approval/<int:approval_id>/<str:action>/', DocumentApprovalReviewView.as_view(), name='document_approval_review'),
     path('document/tag/create/', DocumentTagCreateView.as_view(), name='document_tag_create'),
+    
+    # Workflow URLs (definitions, routing, approvals, builder, executions)
+    path('', include('app.urls_workflow')),
 ]
 
 # Add media url patterns in development

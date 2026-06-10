@@ -73,6 +73,27 @@
                             <li><a class="dropdown-item" href="/document/tag/create/">Create Tag</a></li>
                         </ul>
                     </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            Workflows
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{% url 'approval_task_list' %}"><i class="fas fa-tasks me-2"></i>My Approval Tasks</a></li>
+                            <li><a class="dropdown-item" href="{% url 'workflow_dashboard' %}"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><h6 class="dropdown-header"><i class="fas fa-magic me-2"></i>AI-Powered Workflows</h6></li>
+                            <li><a class="dropdown-item" href="{% url 'quick_ai_workflow' %}"><i class="fas fa-bolt me-2"></i>Quick AI Workflow</a></li>
+                            <li><a class="dropdown-item" href="{% url 'enhanced_workflow_builder' %}"><i class="fas fa-cogs me-2"></i>Workflow Builder</a></li>
+                            <li><a class="dropdown-item" href="{% url 'workflow_execution_list' %}"><i class="fas fa-play-circle me-2"></i>Execution Monitor</a></li>
+                            <li><a class="dropdown-item" href="{% url 'ai_prompt_test' %}"><i class="fas fa-flask me-2"></i>Test AI Prompts</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><h6 class="dropdown-header"><i class="fas fa-sitemap me-2"></i>Standard Workflows</h6></li>
+                            <li><a class="dropdown-item" href="{% url 'workflow_list' %}"><i class="fas fa-list me-2"></i>Manage Workflows</a></li>
+                            <li><a class="dropdown-item" href="{% url 'workflow_instance_list' %}"><i class="fas fa-clipboard-list me-2"></i>All Instances</a></li>
+                            <li><a class="dropdown-item" href="{% url 'workflow_analytics_enhanced' %}"><i class="fas fa-chart-line me-2"></i>Enhanced Analytics</a></li>
+                            <li><a class="dropdown-item" href="{% url 'workflow_template_list' %}"><i class="fas fa-layer-group me-2"></i>Templates</a></li>
+                        </ul>
+                    </li>
                     <li class="nav-item">
                         <a class="nav-link" href="/chat/">AI Assistant</a>
                     </li>

@@ -134,3 +134,81 @@ class DocumentApprovalAdmin(admin.ModelAdmin):
             'fields': ('comments', 'requested_at', 'reviewed_at')
         }),
     )
+
+# Workflow models
+
+from .models import (
+    DocumentWorkflow, WorkflowStep, DocumentWorkflowInstance,
+    WorkflowAssignment, ApprovalTask,
+)
+from .enhanced_workflow_models import (
+    EnhancedWorkflowExecution, StepExecutionLog, AIActionResult,
+    AIPromptTemplate, WorkflowAnalytics,
+)
+
+class WorkflowStepInline(admin.TabularInline):
+    model = WorkflowStep
+    extra = 0
+    fields = ('step_order', 'name', 'step_type', 'is_required', 'days_to_complete')
+
+@admin.register(DocumentWorkflow)
+class DocumentWorkflowAdmin(admin.ModelAdmin):
+    list_display = ('name', 'workflow_type', 'is_active', 'is_template', 'created_by', 'created_at')
+    list_filter = ('workflow_type', 'is_active', 'is_template')
+    search_fields = ('name', 'description')
+    inlines = [WorkflowStepInline]
+
+@admin.register(WorkflowStep)
+class WorkflowStepAdmin(admin.ModelAdmin):
+    list_display = ('workflow', 'step_order', 'name', 'step_type', 'is_required', 'days_to_complete')
+    list_filter = ('step_type', 'is_required')
+    search_fields = ('name', 'workflow__name')
+
+@admin.register(DocumentWorkflowInstance)
+class DocumentWorkflowInstanceAdmin(admin.ModelAdmin):
+    list_display = ('document', 'workflow', 'status', 'priority', 'initiated_by', 'initiated_at', 'completed_at')
+    list_filter = ('status', 'priority')
+    search_fields = ('document__title', 'workflow__name')
+    readonly_fields = ('initiated_at',)
+
+@admin.register(WorkflowAssignment)
+class WorkflowAssignmentAdmin(admin.ModelAdmin):
+    list_display = ('workflow_instance', 'workflow_step', 'assigned_to', 'status', 'due_date', 'completed_at')
+    list_filter = ('status',)
+    search_fields = ('assigned_to__name', 'workflow_step__name')
+    readonly_fields = ('assigned_at',)
+
+@admin.register(ApprovalTask)
+class ApprovalTaskAdmin(admin.ModelAdmin):
+    list_display = ('title', 'assigned_to', 'status', 'priority', 'due_date', 'created_at')
+    list_filter = ('status', 'priority')
+    search_fields = ('title', 'assigned_to__name')
+    readonly_fields = ('created_at',)
+
+@admin.register(EnhancedWorkflowExecution)
+class EnhancedWorkflowExecutionAdmin(admin.ModelAdmin):
+    list_display = ('id', 'workflow_instance', 'status', 'current_step_order', 'started_at', 'completed_at')
+    list_filter = ('status',)
+    readonly_fields = ('started_at',)
+
+@admin.register(StepExecutionLog)
+class StepExecutionLogAdmin(admin.ModelAdmin):
+    list_display = ('workflow_execution', 'step_order', 'step', 'status', 'started_at', 'completed_at')
+    list_filter = ('status',)
+
+@admin.register(AIActionResult)
+class AIActionResultAdmin(admin.ModelAdmin):
+    list_display = ('id', 'step_execution', 'model_name', 'token_count', 'created_at')
+    list_filter = ('model_name',)
+    readonly_fields = ('created_at',)
+
+@admin.register(AIPromptTemplate)
+class AIPromptTemplateAdmin(admin.ModelAdmin):
+    list_display = ('name', 'created_by', 'is_public', 'created_at', 'updated_at')
+    list_filter = ('is_public',)
+    search_fields = ('name', 'description', 'prompt_template')
+
+@admin.register(WorkflowAnalytics)
+class WorkflowAnalyticsAdmin(admin.ModelAdmin):
+    list_display = ('workflow', 'total_executions', 'completed_executions', 'failed_executions', 'last_updated')
+    readonly_fields = ('last_updated',)

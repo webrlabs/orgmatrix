@@ -1,0 +1,265 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Workflow Executions - OrgMatrix{% endblock %}
+
+{% block extra_css %}
+<style>
+.execution-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 2rem;
+    border-radius: 0.5rem;
+    margin-bottom: 2rem;
+    text-align: center;
+}
+
+.filter-section {
+    background: #f8f9fa;
+    padding: 1.5rem;
+    border-radius: 0.375rem;
+    margin-bottom: 2rem;
+}
+
+.execution-card {
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    margin-bottom: 1rem;
+    transition: box-shadow 0.15s ease-in-out;
+}
+
+.execution-card:hover {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+.execution-header-card {
+    background-color: #f8f9fa;
+    padding: 1rem;
+    border-bottom: 1px solid #dee2e6;
+    border-radius: 0.375rem 0.375rem 0 0;
+}
+
+.execution-body {
+    padding: 1rem;
+}
+
+.status-badge {
+    font-size: 0.875rem;
+}
+
+.execution-progress {
+    margin-top: 0.5rem;
+}
+
+.quick-stats {
+    background: #e9ecef;
+    border-radius: 0.25rem;
+    padding: 0.75rem;
+    margin-top: 1rem;
+}
+
+.stat-item {
+    text-align: center;
+}
+
+.stat-number {
+    font-size: 1.25rem;
+    font-weight: bold;
+    display: block;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: #6c757d;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- Header -->
+    <div class="execution-header">
+        <i class="fas fa-play-circle fa-2x mb-3"></i>
+        <h2 class="mb-2">Workflow Execution Monitor</h2>
+        <p class="mb-0">Track and monitor the execution of AI-powered workflows in real-time</p>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-section">
+        <form method="get" class="row align-items-end">
+            <div class="col-md-4">
+                <label for="status" class="form-label">Filter by Status</label>
+                <select name="status" id="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-filter me-2"></i>Apply Filter
+                </button>
+                <a href="{% url 'workflow_execution_list' %}" class="btn btn-outline-secondary ms-2">
+                    <i class="fas fa-times me-2"></i>Clear
+                </a>
+            </div>
+            <div class="col-md-4 text-end">
+                <a href="{% url 'quick_ai_workflow' %}" class="btn btn-success">
+                    <i class="fas fa-plus me-2"></i>New AI Workflow
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Executions List -->
+    {% if executions %}
+    <div class="row">
+        {% for execution in executions %}
+        <div class="col-lg-6 col-xl-4">
+            <div class="execution-card">
+                <div class="execution-header-card">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="mb-1">{{ execution.workflow_instance.workflow.name }}</h6>
+                            <small class="text-muted">{{ execution.workflow_instance.document.title|truncatewords:4 }}</small>
+                        </div>
+                        <span class="badge status-badge
+                            {% if execution.status == 'completed' %}bg-success
+                            {% elif execution.status == 'running' %}bg-primary
+                            {% elif execution.status == 'failed' %}bg-danger
+                            {% elif execution.status == 'pending' %}bg-warning
+                            {% else %}bg-secondary{% endif %}">
+                            {{ execution.get_status_display }}
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="execution-body">
+                    <div class="row small text-muted mb-2">
+                        <div class="col-6">
+                            <i class="fas fa-user me-1"></i>{{ execution.workflow_instance.initiated_by.name|truncatewords:2 }}
+                        </div>
+                        <div class="col-6 text-end">
+                            <i class="fas fa-clock me-1"></i>{{ execution.started_at|timesince }} ago
+                        </div>
+                    </div>
+
+                    {% if execution.status == 'running' %}
+                    <div class="execution-progress">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span>Progress</span>
+                            <span>Step {{ execution.current_step_order }}</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-primary" role="progressbar" 
+                                 style="width: {% widthratio execution.current_step_order execution.workflow_instance.workflow.steps.count 100 %}%"></div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if execution.status == 'completed' and execution.completed_at and execution.started_at %}
+                    <div class="quick-stats">
+                        <div class="row">
+                            <div class="col-6 stat-item">
+                                <span class="stat-number text-success">Done</span>
+                                <small class="text-muted">Status</small>
+                            </div>
+                            <div class="col-6 stat-item">
+                                <span class="stat-number text-info">{{ execution.step_logs.count }}</span>
+                                <small class="text-muted">Steps</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if execution.status == 'failed' %}
+                    <div class="alert alert-danger small mb-2">
+                        <i class="fas fa-exclamation-triangle me-1"></i>
+                        {{ execution.error_message|truncatewords:10 }}
+                    </div>
+                    {% endif %}
+
+                    <div class="d-grid gap-1 mt-3">
+                        <a href="{% url 'workflow_execution_detail' execution.pk %}" 
+                           class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-eye me-1"></i>View Details
+                        </a>
+                        
+                        {% if execution.status == 'failed' and execution.can_retry %}
+                        <form method="post" action="{% url 'retry_workflow_execution' execution.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-warning btn-sm w-100">
+                                <i class="fas fa-redo me-1"></i>Retry Execution
+                            </button>
+                        </form>
+                        {% endif %}
+                        
+                        {% if execution.status == 'running' or execution.status == 'pending' %}
+                        <form method="post" action="{% url 'cancel_workflow_execution' execution.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-danger btn-sm w-100"
+                                    onclick="return confirm('Cancel this execution?')">
+                                <i class="fas fa-stop me-1"></i>Cancel
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if is_paginated %}
+    <nav aria-label="Execution pagination">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1{% if current_status %}&status={{ current_status }}{% endif %}">First</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Previous</a>
+                </li>
+            {% endif %}
+
+            <li class="page-item active">
+                <span class="page-link">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </span>
+            </li>
+
+            {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Next</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if current_status %}&status={{ current_status }}{% endif %}">Last</a>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <!-- Empty State -->
+    <div class="empty-state">
+        <i class="fas fa-play-circle fa-4x mb-3"></i>
+        <h4>No Workflow Executions</h4>
+        <p>No workflow executions match your current filter criteria.</p>
+        {% if current_status %}
+        <a href="{% url 'workflow_execution_list' %}" class="btn btn-outline-primary me-2">
+            <i class="fas fa-eye me-2"></i>View All Executions
+        </a>
+        {% endif %}
+        <a href="{% url 'quick_ai_workflow' %}" class="btn btn-primary">
+            <i class="fas fa-plus me-2"></i>Create AI Workflow
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

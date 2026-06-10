@@ -3,8 +3,9 @@ services:
     name: orgmatrix
     env: python
     plan: free
-    buildCommand: pip install -r requirements.txt && python -m spacy download en_core_web_sm
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
     startCommand: gunicorn orgmatrix.wsgi:application
+    preDeployCommand: python manage.py migrate
     envVars:
       - key: DJANGO_ENVIRONMENT
         value: production

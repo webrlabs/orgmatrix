@@ -1,0 +1,284 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Review Document: {{ task.document.title }} - OrgMatrix{% endblock %}
+
+{% block page_title %}Review Document for Approval{% endblock %}
+
+{% block extra_css %}
+<style>
+    .task-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: 0.5rem;
+        margin-bottom: 2rem;
+    }
+    
+    .priority-badge {
+        font-size: 1rem;
+        padding: 0.5rem 1rem;
+    }
+    
+    .workflow-info {
+        background-color: #f8f9fa;
+        border-left: 4px solid #007bff;
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+    
+    .document-preview {
+        border: 1px solid #dee2e6;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        background-color: #fff;
+        min-height: 400px;
+    }
+    
+    .action-buttons {
+        position: sticky;
+        bottom: 20px;
+        background: white;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .metadata-card {
+        background-color: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+    
+    .overdue-warning {
+        background-color: #f8d7da;
+        border: 1px solid #f5c6cb;
+        color: #721c24;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        margin-bottom: 1rem;
+    }
+    
+    .step-indicator {
+        display: flex;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+    
+    .step-circle {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 0.5rem;
+        font-weight: bold;
+        color: white;
+    }
+    
+    .step-current {
+        background-color: #007bff;
+    }
+    
+    .step-completed {
+        background-color: #28a745;
+    }
+    
+    .step-pending {
+        background-color: #6c757d;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Task Header -->
+    <div class="task-header">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h2 class="mb-2">{{ task.title }}</h2>
+                <p class="mb-0">{{ task.document.title }}</p>
+            </div>
+            <div class="col-md-4 text-md-right">
+                <span class="badge priority-badge badge-{% if task.priority == 'urgent' %}warning{% elif task.priority == 'high' %}danger{% else %}secondary{% endif %}">
+                    {{ task.get_priority_display }} Priority
+                </span>
+                {% if task.is_overdue %}
+                    <br><span class="badge badge-danger priority-badge mt-2">OVERDUE</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Overdue Warning -->
+    {% if task.is_overdue %}
+    <div class="overdue-warning">
+        <h5><i class="fas fa-exclamation-triangle mr-2"></i>This task is overdue!</h5>
+        <p class="mb-0">This approval was due on {{ task.due_date|date:"F j, Y" }}. Please review and respond as soon as possible.</p>
+    </div>
+    {% endif %}
+
+    <div class="row">
+        <!-- Document Review Section -->
+        <div class="col-md-8">
+            <!-- Workflow Information -->
+            <div class="workflow-info">
+                <h5><i class="fas fa-sitemap mr-2"></i>Workflow Information</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <strong>Initiated by:</strong> {{ workflow_instance.initiated_by.name }}<br>
+                        <strong>Workflow:</strong> {{ workflow.name }}<br>
+                        <strong>Type:</strong> {{ workflow.get_routing_type_display }}
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Started:</strong> {{ workflow_instance.initiated_at|date:"M j, Y g:i A" }}<br>
+                        <strong>Due Date:</strong> {{ task.due_date|date:"M j, Y" }}<br>
+                        <strong>Status:</strong> {{ workflow_instance.get_status_display }}
+                    </div>
+                </div>
+                
+                {% if assignment.comments %}
+                <div class="mt-3">
+                    <strong>Message from initiator:</strong>
+                    <p class="mt-1 mb-0">{{ assignment.comments }}</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Step Progress -->
+            {% if workflow_instance.assignments.count > 1 %}
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="mb-0">Approval Progress</h6>
+                </div>
+                <div class="card-body">
+                    {% for step_assignment in workflow_instance.assignments.all %}
+                    <div class="step-indicator">
+                        <div class="step-circle {% if step_assignment == assignment %}step-current{% elif step_assignment.status == 'completed' %}step-completed{% else %}step-pending{% endif %}">
+                            {{ forloop.counter }}
+                        </div>
+                        <div>
+                            <strong>{{ step_assignment.assigned_to.name }}</strong>
+                            {% if step_assignment == assignment %}
+                                <span class="text-primary">(Your turn)</span>
+                            {% elif step_assignment.status == 'completed' %}
+                                <span class="text-success">(Completed)</span>
+                            {% else %}
+                                <span class="text-muted">(Pending)</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Document Preview -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-file-alt mr-2"></i>Document: {{ document.title }}</h5>
+                </div>
+                <div class="card-body">
+                    <div class="document-preview">
+                        {% if document.description %}
+                            <div class="mb-3">
+                                <h6>Description</h6>
+                                <p>{{ document.description }}</p>
+                            </div>
+                        {% endif %}
+
+                        {% if document.summary %}
+                            <div class="mb-3">
+                                <h6>Summary</h6>
+                                <p>{{ document.summary }}</p>
+                            </div>
+                        {% endif %}
+
+                        {% if document.key_points %}
+                            <div class="mb-3">
+                                <h6>Key Points</h6>
+                                <ul>
+                                    {% for point in document.key_points %}
+                                        <li>{{ point }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        {% endif %}
+
+                        <div class="text-center mt-4">
+                            <a href="{% url 'document_detail' document.id %}" class="btn btn-outline-primary mr-2" target="_blank">
+                                <i class="fas fa-external-link-alt mr-1"></i>View Full Document
+                            </a>
+                            <a href="{% url 'document_download' document.id %}" class="btn btn-outline-secondary">
+                                <i class="fas fa-download mr-1"></i>Download Document
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-md-4">
+            <!-- Task Details -->
+            <div class="metadata-card">
+                <h6><i class="fas fa-info-circle mr-2"></i>Task Details</h6>
+                <div class="row">
+                    <div class="col-12">
+                        <small class="text-muted">Assigned to:</small><br>
+                        <strong>{{ task.assigned_to.name }}</strong>
+                    </div>
+                </div>
+                <hr>
+                <div class="row">
+                    <div class="col-6">
+                        <small class="text-muted">Created:</small><br>
+                        <small>{{ task.created_at|date:"M j, Y" }}</small>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Due:</small><br>
+                        <small {% if task.is_overdue %}class="text-danger"{% endif %}>{{ task.due_date|date:"M j, Y" }}</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Document Metadata -->
+            <div class="metadata-card">
+                <h6><i class="fas fa-file mr-2"></i>Document Info</h6>
+                <small class="text-muted">Type:</small><br>
+                <strong>{{ document.get_document_type_display }}</strong><br><br>
+                
+                <small class="text-muted">Uploaded by:</small><br>
+                <strong>{{ document.uploader.name }}</strong><br><br>
+                
+                <small class="text-muted">Created:</small><br>
+                <small>{{ document.created_at|date:"M j, Y g:i A" }}</small><br><br>
+                
+                {% if document.project %}
+                    <small class="text-muted">Project:</small><br>
+                    <a href="{% url 'project_detail' document.project.id %}">{{ document.project.title }}</a>
+                {% endif %}
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="action-buttons">
+                <h6 class="mb-3">Review Decision</h6>
+                <div class="d-grid gap-2">
+                    <a href="{% url 'handle_approval_task' task.id 'approve' %}" class="btn btn-success btn-lg">
+                        <i class="fas fa-check mr-2"></i>Approve
+                    </a>
+                    <a href="{% url 'handle_approval_task' task.id 'reject' %}" class="btn btn-danger btn-lg">
+                        <i class="fas fa-times mr-2"></i>Reject
+                    </a>
+                    <a href="{% url 'approval_task_list' %}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left mr-2"></i>Back to Tasks
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

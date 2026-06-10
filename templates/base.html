@@ -1,191 +1,253 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}OrgMatrix - Organizational Resource Management{% endblock %}</title>
-    
+
+    <!-- Anti-FOUC: follow the OS/browser theme unless the user has overridden it -->
+    <script>
+        (function () {
+            try {
+                var stored = localStorage.getItem('orgmatrix-theme'); // 'light' | 'dark' | null
+                var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                var theme = (stored === 'light' || stored === 'dark') ? stored : (sysDark ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-theme', theme);
+                document.documentElement.setAttribute('data-bs-theme', theme);
+            } catch (e) {}
+        })();
+    </script>
+
+    <!-- Fonts: Public Sans (headlines), Inter (body), Material Symbols (icons) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
+
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    
-    <!-- HTMX for interactive components -->
+
+    <!-- Font Awesome + Bootstrap Icons (legacy icons used in some templates) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- HTMX -->
     <script src="https://unpkg.com/htmx.org@1.9.2"></script>
-    
+
     <!-- Select2 CSS -->
     <link rel="stylesheet" href="{% static 'vendor/select2/css/select2.min.css' %}">
-    <!-- Select2 Bootstrap 5 Theme -->
     <link rel="stylesheet" href="{% static 'vendor/select2-bootstrap5-theme/select2-bootstrap-5-theme.min.css' %}" />
 
-    <!-- Custom CSS (Load AFTER vendor CSS to allow overrides) -->
-    <link rel="stylesheet" href="{% static 'css/custom.css' %}">
-    
+    <!-- Custom theme (load AFTER vendor CSS to allow overrides) -->
+    <link rel="stylesheet" href="{% static 'css/custom.css' %}?v=4">
+
     {% block extra_css %}{% endblock %}
-    
-    <!-- Extra head content (scripts, etc) -->
     {% block extra_head %}{% endblock %}
 </head>
 <body>
-    <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-dark mb-4"> <!-- Removed bg-primary -->
-        <div class="container">
-            <a class="navbar-brand" href="{% url 'home' %}">OrgMatrix</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
+    {% with path=request.path %}
+    <!-- Top Bar -->
+    <header class="app-topbar">
+        <div class="d-flex align-items-center gap-2">
+            <button class="icon-btn d-lg-none" type="button" id="sidebarToggle" aria-label="Toggle navigation">
+                <span class="material-symbols-outlined">menu</span>
             </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav">
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'home' %}">Home</a>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            People
-                        </a>
-                        <ul class="dropdown-menu">
-                            {% if user.is_authenticated and user.profile %}
-                                <li><a class="dropdown-item" href="{% url 'employee_dashboard' user.profile.pk %}">My Dashboard</a></li>
-                            {% endif %}
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="/people/">All Personnel</a></li>
-                            <li><a class="dropdown-item" href="/upload-resume/">Upload Resume</a></li>
-                            <li><a class="dropdown-item" href="/org-chart/">Org Chart</a></li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Projects
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="/projects/">All Projects</a></li>
-                            <li><a class="dropdown-item" href="/project/create/">Create Project</a></li>
-                            <li><a class="dropdown-item" href="/compute_all_matches/">Compute Matches</a></li>
-                            <!-- <li><hr class="dropdown-divider"></li> -->
-                            <!-- <li><a class="dropdown-item" href="/project/archived/">Archived Projects</a></li> -->
-                        </ul>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Knowledge
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="/documents/">Document Library</a></li>
-                            <li><a class="dropdown-item" href="/document/create/">Upload Document</a></li>
-                            <li><a class="dropdown-item" href="/document/tag/create/">Create Tag</a></li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Workflows
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="{% url 'approval_task_list' %}"><i class="fas fa-tasks me-2"></i>My Approval Tasks</a></li>
-                            <li><a class="dropdown-item" href="{% url 'workflow_dashboard' %}"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><h6 class="dropdown-header"><i class="fas fa-magic me-2"></i>AI-Powered Workflows</h6></li>
-                            <li><a class="dropdown-item" href="{% url 'quick_ai_workflow' %}"><i class="fas fa-bolt me-2"></i>Quick AI Workflow</a></li>
-                            <li><a class="dropdown-item" href="{% url 'enhanced_workflow_builder' %}"><i class="fas fa-cogs me-2"></i>Workflow Builder</a></li>
-                            <li><a class="dropdown-item" href="{% url 'workflow_execution_list' %}"><i class="fas fa-play-circle me-2"></i>Execution Monitor</a></li>
-                            <li><a class="dropdown-item" href="{% url 'ai_prompt_test' %}"><i class="fas fa-flask me-2"></i>Test AI Prompts</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><h6 class="dropdown-header"><i class="fas fa-sitemap me-2"></i>Standard Workflows</h6></li>
-                            <li><a class="dropdown-item" href="{% url 'workflow_list' %}"><i class="fas fa-list me-2"></i>Manage Workflows</a></li>
-                            <li><a class="dropdown-item" href="{% url 'workflow_instance_list' %}"><i class="fas fa-clipboard-list me-2"></i>All Instances</a></li>
-                            <li><a class="dropdown-item" href="{% url 'workflow_analytics_enhanced' %}"><i class="fas fa-chart-line me-2"></i>Enhanced Analytics</a></li>
-                            <li><a class="dropdown-item" href="{% url 'workflow_template_list' %}"><i class="fas fa-layer-group me-2"></i>Templates</a></li>
-                        </ul>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/chat/">AI Assistant</a>
-                    </li>
-                    <!-- <li class="nav-item">
-                        <form id="quick-chat-form">
-                            <div class="input-group">
-                                <input type="text" id="quick-message-input" class="form-control" placeholder="Type your question here..." required>
-                                <button type="submit" class="btn btn-primary">Send</button>
-                            </div>
-                        </form>
-                    </li> -->
-                </ul>
-                <ul class="navbar-nav ms-auto">
-                    {% if user.is_authenticated %}
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="userMenuDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                {{ user.username }}
-                            </a>
-                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenuDropdown">
-                                <li><a class="dropdown-item" href="{% url 'profile' %}">My Profile</a></li>
-                                <li><a class="dropdown-item" href="{% url 'password_change' %}">Change Password</a></li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li>
-                                    <form id="logout-form" method="post" action="{% url 'logout' %}" style="display: inline;">
-                                        {% csrf_token %}
-                                        <button type="submit" class="dropdown-item" style="border: none; background: none; cursor: pointer; padding: 0.25rem 1rem; width: 100%; text-align: left;">Logout</button>
-                                    </form>
-                                </li>
-                            </ul>
-                        </li>
-                    {% else %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="{% url 'login' %}">Login</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{% url 'register' %}">Register</a>
-                        </li>
-                    {% endif %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="/admin/" target="_blank">Admin</a>
-                    </li>
-                </ul>
-            </div>
+            <a href="{% url 'home' %}" class="brand">
+                <span class="brand-tile"><span class="material-symbols-outlined">hub</span></span>
+                <span class="d-none d-sm-block">
+                    <span class="brand-title d-block">OrgMatrix</span>
+                    <span class="brand-sub d-none d-md-block">Resource Management Platform</span>
+                </span>
+            </a>
         </div>
-    </nav>
+
+        <div class="d-flex align-items-center gap-1 gap-md-2">
+            <a class="icon-btn d-none d-md-inline-flex" href="/chat/" title="AI Assistant">
+                <span class="material-symbols-outlined">smart_toy</span>
+            </a>
+            <button class="icon-btn" type="button" id="themeToggle" title="Toggle light / dark">
+                <span class="material-symbols-outlined" id="themeIcon">dark_mode</span>
+            </button>
+            {% if user.is_authenticated %}
+                <div class="dropdown">
+                    <button class="user-chip dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="avatar">{{ user.username|slice:":2"|upper }}</span>
+                        <span class="d-none d-md-inline">{{ user.username }}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        {% if user.profile %}
+                        <li><a class="dropdown-item" href="{% url 'employee_dashboard' user.profile.pk %}">
+                            <span class="material-symbols-outlined">space_dashboard</span>My Dashboard</a></li>
+                        {% endif %}
+                        <li><a class="dropdown-item" href="{% url 'profile' %}">
+                            <span class="material-symbols-outlined">account_circle</span>My Profile</a></li>
+                        <li><a class="dropdown-item" href="{% url 'password_change' %}">
+                            <span class="material-symbols-outlined">lock</span>Change Password</a></li>
+                        <li><a class="dropdown-item" href="/admin/" target="_blank">
+                            <span class="material-symbols-outlined">admin_panel_settings</span>Admin Panel</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <form method="post" action="{% url 'logout' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="dropdown-item">
+                                    <span class="material-symbols-outlined">logout</span>Logout</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            {% else %}
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'login' %}">Login</a>
+                <a class="btn btn-sm btn-primary" href="{% url 'register' %}">Register</a>
+            {% endif %}
+        </div>
+    </header>
+
+    <!-- Sidebar -->
+    <aside class="app-sidebar" id="appSidebar">
+        <nav>
+            <a class="side-link {% if path == '/' %}active{% endif %}" href="{% url 'home' %}">
+                <span class="material-symbols-outlined">dashboard</span><span>Home</span></a>
+            {% if user.is_authenticated and user.profile %}
+            <a class="side-link {% if '/employee-dashboard' in path %}active{% endif %}" href="{% url 'employee_dashboard' user.profile.pk %}">
+                <span class="material-symbols-outlined">badge</span><span>My Dashboard</span></a>
+            {% endif %}
+
+            <div class="side-section">People</div>
+            <a class="side-link {% if path == '/people/' or '/person/' in path %}active{% endif %}" href="/people/">
+                <span class="material-symbols-outlined">groups</span><span>Personnel</span></a>
+            <a class="side-link {% if '/org-chart' in path %}active{% endif %}" href="/org-chart/">
+                <span class="material-symbols-outlined">account_tree</span><span>Org Chart</span></a>
+            <a class="side-link {% if '/upload-resume' in path %}active{% endif %}" href="/upload-resume/">
+                <span class="material-symbols-outlined">upload_file</span><span>Upload Resume</span></a>
+
+            <div class="side-section">Projects</div>
+            <a class="side-link {% if path == '/projects/' or '/project/' in path %}active{% endif %}" href="/projects/">
+                <span class="material-symbols-outlined">work</span><span>Projects</span></a>
+            <a class="side-link {% if '/project/create' in path %}active{% endif %}" href="/project/create/">
+                <span class="material-symbols-outlined">add_circle</span><span>New Project</span></a>
+            <a class="side-link" href="/compute_all_matches/">
+                <span class="material-symbols-outlined">join_inner</span><span>Compute Matches</span></a>
+
+            <div class="side-section">Knowledge</div>
+            <a class="side-link {% if path == '/documents/' or '/document/' in path %}active{% endif %}" href="/documents/">
+                <span class="material-symbols-outlined">folder</span><span>Documents</span></a>
+            <a class="side-link" href="/document/create/">
+                <span class="material-symbols-outlined">note_add</span><span>Upload Document</span></a>
+
+            <div class="side-section">Workflows</div>
+            <a class="side-link {% if '/approval-task' in path %}active{% endif %}" href="{% url 'approval_task_list' %}">
+                <span class="material-symbols-outlined">task_alt</span><span>My Approvals</span></a>
+            <a class="side-link {% if '/workflow-dashboard' in path %}active{% endif %}" href="{% url 'workflow_dashboard' %}">
+                <span class="material-symbols-outlined">monitoring</span><span>Dashboard</span></a>
+            <a class="side-link {% if '/quick-ai-workflow' in path %}active{% endif %}" href="{% url 'quick_ai_workflow' %}">
+                <span class="material-symbols-outlined">bolt</span><span>Quick AI Workflow</span></a>
+            <a class="side-link {% if '/workflow-builder' in path %}active{% endif %}" href="{% url 'enhanced_workflow_builder' %}">
+                <span class="material-symbols-outlined">build</span><span>Workflow Builder</span></a>
+            <a class="side-link {% if '/workflow-execution' in path %}active{% endif %}" href="{% url 'workflow_execution_list' %}">
+                <span class="material-symbols-outlined">play_circle</span><span>Execution Monitor</span></a>
+            <a class="side-link {% if '/ai-prompt-test' in path %}active{% endif %}" href="{% url 'ai_prompt_test' %}">
+                <span class="material-symbols-outlined">science</span><span>Test AI Prompts</span></a>
+            <a class="side-link {% if path == '/workflows/' or '/workflow/' in path %}active{% endif %}" href="{% url 'workflow_list' %}">
+                <span class="material-symbols-outlined">lan</span><span>Manage Workflows</span></a>
+            <a class="side-link" href="{% url 'workflow_template_list' %}">
+                <span class="material-symbols-outlined">dashboard_customize</span><span>Templates</span></a>
+
+            <div class="side-section">Assistant</div>
+            <a class="side-link {% if '/chat' in path %}active{% endif %}" href="/chat/">
+                <span class="material-symbols-outlined">smart_toy</span><span>AI Assistant</span></a>
+        </nav>
+    </aside>
+    <div class="app-backdrop" id="appBackdrop"></div>
 
     <!-- Main Content -->
-    <div class="container">
-        <!-- Messages -->
+    <main class="app-main">
         {% if messages %}
-            <div class="messages">
+            <div class="messages mb-3">
                 {% for message in messages %}
-                    <div class="alert alert-{{ message.tags }}">
-                        {{ message }}
+                    <div class="alert alert-{{ message.tags }} d-flex align-items-center" role="alert">
+                        <span class="material-symbols-outlined me-2">info</span>
+                        <div>{{ message }}</div>
                     </div>
                 {% endfor %}
             </div>
         {% endif %}
-        
-        <!-- Page Title -->
-        {% block page_header %}
-            <div class="row mb-4">
-                <div class="col-md-12">
-                    <h1>{% block page_title %}{% endblock %}</h1>
-                </div>
-            </div>
-        {% endblock %}
-        
-        <!-- Main Content Block -->
-        {% block content %}{% endblock %}
-    </div>
 
-    <!-- Footer -->
-    <footer class="footer mt-5">
-        <div class="container">
-            <p>&copy; {% now "Y" %} OrgMatrix - Personnel Management & Project Matching</p>
-        </div>
-    </footer>
+        {% block page_header %}
+            {% block page_title %}{% endblock %}
+        {% endblock %}
+
+        {% block content %}{% endblock %}
+
+        <footer class="app-footer">
+            &copy; {% now "Y" %} OrgMatrix &middot; Personnel Management &amp; Project Matching
+        </footer>
+    </main>
+    {% endwith %}
 
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    
     <!-- jQuery (required for Select2) -->
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
-    
     <!-- Select2 JS -->
     <script src="{% static 'vendor/select2/js/select2.min.js' %}"></script>
-    
-    <!-- Custom Select2 Initialization -->
     <script src="{% static 'js/custom_select2.js' %}"></script>
 
-    <!-- Extra JavaScript -->
+    <!-- Shell: sidebar toggle + theme toggle -->
+    <script>
+        (function () {
+            var sidebar = document.getElementById('appSidebar');
+            var backdrop = document.getElementById('appBackdrop');
+            var toggle = document.getElementById('sidebarToggle');
+            function openSidebar() { sidebar.classList.add('open'); backdrop.classList.add('show'); }
+            function closeSidebar() { sidebar.classList.remove('open'); backdrop.classList.remove('show'); }
+            if (toggle) toggle.addEventListener('click', function () {
+                sidebar.classList.contains('open') ? closeSidebar() : openSidebar();
+            });
+            if (backdrop) backdrop.addEventListener('click', closeSidebar);
+
+            var themeToggle = document.getElementById('themeToggle');
+            var themeIcon = document.getElementById('themeIcon');
+            var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+            function storedPref() {
+                try { var v = localStorage.getItem('orgmatrix-theme'); return (v === 'light' || v === 'dark') ? v : null; }
+                catch (e) { return null; }
+            }
+            function currentTheme() { return document.documentElement.getAttribute('data-theme') || 'dark'; }
+            function applyTheme(t) {
+                document.documentElement.setAttribute('data-theme', t);
+                document.documentElement.setAttribute('data-bs-theme', t);
+                syncIcon();
+            }
+            function syncIcon() {
+                var t = currentTheme();
+                if (themeIcon) themeIcon.textContent = (t === 'light') ? 'light_mode' : 'dark_mode';
+                if (themeToggle) themeToggle.title = storedPref()
+                    ? 'Theme: ' + t + ' (overriding system) — click to switch, double-click to follow system'
+                    : 'Theme: following your system (' + t + ') — click to override';
+            }
+            syncIcon();
+
+            // Single click: explicitly override to the opposite theme.
+            if (themeToggle) themeToggle.addEventListener('click', function () {
+                var next = currentTheme() === 'light' ? 'dark' : 'light';
+                try { localStorage.setItem('orgmatrix-theme', next); } catch (e) {}
+                applyTheme(next);
+            });
+            // Double click: clear the override and go back to following the system.
+            if (themeToggle) themeToggle.addEventListener('dblclick', function () {
+                try { localStorage.removeItem('orgmatrix-theme'); } catch (e) {}
+                applyTheme(mql && mql.matches ? 'dark' : 'light');
+            });
+            // Live-update while following the system (no explicit override set).
+            if (mql) {
+                var onSysChange = function (e) { if (!storedPref()) applyTheme(e.matches ? 'dark' : 'light'); };
+                mql.addEventListener ? mql.addEventListener('change', onSysChange) : mql.addListener(onSysChange);
+            }
+        })();
+    </script>
+
     {% block extra_js %}{% endblock %}
 </body>
 </html>

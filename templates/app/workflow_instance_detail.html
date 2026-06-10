@@ -136,10 +136,21 @@
         </div>
     </div>
 
-    <div class="row">
-        <!-- Timeline and Assignments -->
-        <div class="col-md-8">
-            <!-- Workflow Progress -->
+    <div class="page-actions">
+        {% if instance.status not in 'completed,rejected,cancelled' and instance.initiated_by.email == request.user.email %}
+            <form method="post" action="{% url 'cancel_workflow_instance' instance.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-secondary" onclick="return confirm('Are you sure you want to cancel this workflow?')">
+                    <i class="fas fa-stop mr-2"></i>Cancel Workflow
+                </button>
+            </form>
+        {% endif %}
+        <a href="{% url 'document_detail' instance.document.pk %}" class="btn btn-primary">
+            <i class="fas fa-file-alt mr-2"></i>View Document
+        </a>
+    </div>
+
+    <!-- Workflow Progress -->
             <div class="card mb-4">
                 <div class="card-header">
                     <h5 class="mb-0"><i class="fas fa-tasks mr-2"></i>Workflow Progress</h5>
@@ -244,12 +255,12 @@
                 </div>
             </div>
             {% endif %}
-        </div>
 
-        <!-- Sidebar -->
-        <div class="col-md-4">
+    <!-- Instance & Document Details -->
+    <div class="row g-4">
+        <div class="col-lg-6">
             <!-- Instance Metadata -->
-            <div class="metadata-card">
+            <div class="metadata-card h-100">
                 <h6><i class="fas fa-info-circle mr-2"></i>Instance Information</h6>
                 <div class="mb-2">
                     <small class="text-muted">Document:</small><br>
@@ -286,9 +297,11 @@
                     </span>
                 </div>
             </div>
+        </div>
 
+        <div class="col-lg-6">
             <!-- Document Information -->
-            <div class="metadata-card">
+            <div class="metadata-card h-100">
                 <h6><i class="fas fa-file-alt mr-2"></i>Document Details</h6>
                 <div class="mb-2">
                     <small class="text-muted">Type:</small><br>
@@ -307,27 +320,6 @@
                 <div class="mb-0">
                     <small class="text-muted">Created:</small><br>
                     <small>{{ instance.document.created_at|date:"M j, Y g:i A" }}</small>
-                </div>
-            </div>
-
-            <!-- Actions -->
-            <div class="action-buttons">
-                <h6 class="mb-3">Actions</h6>
-                <div class="d-grid gap-2">
-                    {% if instance.status not in 'completed,rejected,cancelled' and instance.initiated_by.email == request.user.email %}
-                        <form method="post" action="{% url 'cancel_workflow_instance' instance.pk %}" style="display: inline;">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-warning btn-sm" onclick="return confirm('Are you sure you want to cancel this workflow?')">
-                                <i class="fas fa-stop mr-2"></i>Cancel Workflow
-                            </button>
-                        </form>
-                    {% endif %}
-                    <a href="{% url 'workflow_instance_list' %}" class="btn btn-outline-secondary btn-sm">
-                        <i class="fas fa-arrow-left mr-2"></i>Back to Instances
-                    </a>
-                    <a href="{% url 'document_detail' instance.document.pk %}" class="btn btn-outline-primary btn-sm">
-                        <i class="fas fa-file-alt mr-2"></i>View Document
-                    </a>
                 </div>
             </div>
         </div>

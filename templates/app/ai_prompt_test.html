@@ -56,9 +56,7 @@
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-md-8">
-            <!-- Prompt Testing Form -->
+    <!-- Prompt Testing Form -->
             <div class="card shadow-sm">
                 <div class="card-header bg-primary text-white">
                     <h5 class="mb-0">AI Prompt Testing</h5>
@@ -198,15 +196,13 @@
                 </div>
             </div>
             {% endif %}
-        </div>
 
-        <div class="col-md-4">
-            <!-- Saved Templates -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-secondary text-white">
-                    <h5 class="mb-0">Prompt Templates</h5>
-                </div>
-                <div class="card-body" style="max-height: 600px; overflow-y: auto;">
+    <!-- Saved Templates -->
+    <div class="card shadow-sm mt-4">
+        <div class="card-header bg-secondary text-white">
+            <h5 class="mb-0">Prompt Templates</h5>
+        </div>
+        <div class="card-body">
                     {% if templates %}
                         {% for template in templates %}
                         <div class="card mb-3 template-card" data-template-id="{{ template.id }}">
@@ -234,34 +230,6 @@
                     {% endif %}
                 </div>
             </div>
-
-            <!-- Template Tips -->
-            <div class="card shadow-sm mt-4">
-                <div class="card-header bg-info text-white">
-                    <h5 class="mb-0">Tips for Effective Prompts</h5>
-                </div>
-                <div class="card-body">
-                    <ul class="list-group list-group-flush">
-                        <li class="list-group-item">
-                            <strong>Be specific</strong> - Clearly state what you want the AI to do
-                        </li>
-                        <li class="list-group-item">
-                            <strong>Use examples</strong> - Include examples of desired output format
-                        </li>
-                        <li class="list-group-item">
-                            <strong>Provide context</strong> - Use document content and metadata
-                        </li>
-                        <li class="list-group-item">
-                            <strong>Format</strong> - Request specific output formats like JSON or bullet points
-                        </li>
-                        <li class="list-group-item">
-                            <strong>Role prompting</strong> - Tell the AI to act as an expert in a specific domain
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
 
 <!-- Save Template Modal -->

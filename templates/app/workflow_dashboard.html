@@ -129,10 +129,7 @@
         </div>
     </div>
 
-    <div class="row">
-        <!-- Left Column -->
-        <div class="col-md-8">
-            <!-- Your Approval Tasks -->
+    <!-- Your Approval Tasks -->
             <div class="card dashboard-card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0"><i class="fas fa-tasks mr-2"></i>Your Approval Tasks</h5>
@@ -212,68 +209,5 @@
                     {% endif %}
                 </div>
             </div>
-        </div>
-
-        <!-- Right Column -->
-        <div class="col-md-4">
-            <!-- Quick Actions -->
-            <div class="card dashboard-card quick-action-card mb-4">
-                <div class="card-body">
-                    <h5 class="mb-3"><i class="fas fa-bolt mr-2"></i>Quick Actions</h5>
-                    <div class="d-grid gap-2">
-                        <a href="{% url 'document_list' %}" class="btn btn-light btn-dashboard">
-                            <i class="fas fa-file-upload mr-2"></i>Route Document
-                        </a>
-                        <a href="{% url 'workflow_create' %}" class="btn btn-light btn-dashboard">
-                            <i class="fas fa-plus mr-2"></i>Create Workflow
-                        </a>
-                        <a href="{% url 'approval_task_list' %}" class="btn btn-light btn-dashboard">
-                            <i class="fas fa-clipboard-check mr-2"></i>My Tasks
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- System Overview -->
-            <div class="card dashboard-card">
-                <div class="card-header">
-                    <h6 class="mb-0"><i class="fas fa-info-circle mr-2"></i>System Overview</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row text-center mb-3">
-                        <div class="col-6">
-                            <div class="h4 text-primary">{{ pending_tasks }}</div>
-                            <small class="text-muted">Pending</small>
-                        </div>
-                        <div class="col-6">
-                            <div class="h4 text-{% if overdue_tasks > 0 %}danger{% else %}success{% endif %}">{{ overdue_tasks }}</div>
-                            <small class="text-muted">Overdue</small>
-                        </div>
-                    </div>
-                    
-                    <div class="progress mb-3" style="height: 8px;">
-                        {% with total_tasks=pending_tasks|add:overdue_tasks %}
-                            {% if total_tasks > 0 %}
-                                <div class="progress-bar bg-success" style="width: {% widthratio pending_tasks total_tasks 100 %}%"></div>
-                                <div class="progress-bar bg-danger" style="width: {% widthratio overdue_tasks total_tasks 100 %}%"></div>
-                            {% else %}
-                                <div class="progress-bar bg-success" style="width: 100%"></div>
-                            {% endif %}
-                        {% endwith %}
-                    </div>
-                    
-                    <div class="text-center">
-                        <small class="text-muted">
-                            {% if overdue_tasks == 0 %}
-                                <i class="fas fa-check-circle text-success mr-1"></i>All tasks on track
-                            {% else %}
-                                <i class="fas fa-exclamation-triangle text-warning mr-1"></i>{{ overdue_tasks }} task{{ overdue_tasks|pluralize }} overdue
-                            {% endif %}
-                        </small>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
 {% endblock %}

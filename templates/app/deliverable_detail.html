@@ -5,53 +5,22 @@
 {% block page_title %}Deliverable: {{ deliverable.title }}{% endblock %}
 
 {% block content %}
-<div class="row">
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="card-title">Deliverable Details</h3>
-                    <div>
-                        <a href="{% url 'deliverable_update' deliverable.id %}" class="btn btn-primary">Edit Deliverable</a>
-                    </div>
-                </div>
+<div class="page-actions">
+    <a href="{% url 'deliverable_update' deliverable.id %}" class="btn btn-primary"><span class="material-symbols-outlined me-1">edit</span>Edit Deliverable</a>
+    <a href="{% url 'project_detail' deliverable.project.id %}" class="btn btn-outline-primary"><span class="material-symbols-outlined me-1">work</span>View Project</a>
+</div>
 
-                <div class="mb-3">
-                    <strong>Project:</strong> 
-                    <a href="{% url 'project_detail' deliverable.project.id %}">{{ deliverable.project.title }}</a>
-                </div>
-
-                <div class="mb-3">
-                    <strong>Description:</strong>
-                    <p class="mt-1">{{ deliverable.description|linebreaksbr|default:"No description provided." }}</p>
-                </div>
-
-                <div class="mb-3">
-                    <strong>Due Date:</strong> {{ deliverable.due_date|date:"F j, Y" }}
-                </div>
-
-                <div class="mb-3">
-                    <strong>Status:</strong>
-                    {% if deliverable.delivered %}
-                        <span class="badge bg-success">Delivered</span>
-                    {% elif deliverable.is_overdue %}
-                        <span class="badge bg-danger">Overdue</span>
-                    {% else %}
-                        <span class="badge bg-secondary">Pending</span>
-                    {% endif %}
-                </div>
-            </div>
-            <div class="card-footer">
-                <a href="{% url 'project_detail' deliverable.project.id %}" class="btn btn-outline-secondary">Back to Project</a>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-body">
-                <h5 class="card-title">Deliverable Info</h5>
-                <p>This page shows the details for the deliverable "{{ deliverable.title }}". You can edit the deliverable or return to the project view.</p>
-            </div>
+<div class="card">
+    <div class="card-header">Deliverable Details</div>
+    <div class="card-body">
+        <div class="mb-3"><strong>Project:</strong> <a href="{% url 'project_detail' deliverable.project.id %}">{{ deliverable.project.title }}</a></div>
+        <div class="mb-3"><strong>Description:</strong><p class="mt-1 mb-0">{{ deliverable.description|linebreaksbr|default:"No description provided." }}</p></div>
+        <div class="mb-3"><strong>Due Date:</strong> {{ deliverable.due_date|date:"F j, Y" }}</div>
+        <div>
+            <strong>Status:</strong>
+            {% if deliverable.delivered %}<span class="badge bg-success">Delivered</span>
+            {% elif deliverable.is_overdue %}<span class="badge bg-danger">Overdue</span>
+            {% else %}<span class="badge bg-secondary">Pending</span>{% endif %}
         </div>
     </div>
 </div>

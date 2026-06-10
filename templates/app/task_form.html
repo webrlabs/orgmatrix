@@ -7,7 +7,7 @@
 
 {% block content %}
 <div class="row">
-    <div class="col-md-8">
+    <div class="col-lg-8">
         <div class="card">
             <div class="card-body">
                 <div class="card-title">
@@ -228,45 +228,6 @@
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-body">
-                <div class="card-title">
-                    <h3>Task Information</h3>
-                </div>
-                <p>
-                    {% if form.instance.pk %}
-                        Update task details to track progress accurately.
-                    {% else %}
-                        Create a new task with clear details and timeline.
-                    {% endif %}
-                </p>
-                <ul>
-                    <li><strong>Title:</strong> Clear, actionable task name</li>
-                    <li><strong>Description:</strong> Details of what needs to be done</li>
-                    <li><strong>Status:</strong> Current state of the task</li>
-                    <li><strong>Assigned To:</strong> Person responsible for the task</li>
-                    <li><strong>Dates:</strong> When the task starts and ends</li>
-                </ul>
-                <div class="alert alert-info">
-                    <strong>Tip:</strong> Break complex work into smaller, manageable tasks for better tracking.
-                </div>
-                
-                {% if project %}
-                <div class="alert alert-secondary">
-                    <strong>Project:</strong> {{ project.title }}
-                    {% if project.start_date or project.end_date %}
-                    <div class="mt-2">
-                        {% if project.start_date %}<div>Starts: {{ project.start_date|date:"F j, Y" }}</div>{% endif %}
-                        {% if project.end_date %}<div>Ends: {{ project.end_date|date:"F j, Y" }}</div>{% endif %}
-                    </div>
-                    {% endif %}
-                </div>
-                {% endif %}
             </div>
         </div>
     </div>

@@ -1,22 +1,21 @@
 {% extends 'base.html' %}
+{% load form_filters %}
 
 {% block title %}Workflow Execution - {{ execution.workflow_instance.document.title }}{% endblock %}
 
 {% block content %}
 <div class="container mt-4">
-    <div class="row mb-4">
-        <div class="col-md-8">
-            <h1 class="mb-3">Workflow Execution Details</h1>
-            <h5 class="text-muted">{{ execution.workflow_instance.workflow.name }}</h5>
-        </div>
-        <div class="col-md-4 text-md-end">
+    <div class="mb-4">
+        <h1 class="mb-3">Workflow Execution Details</h1>
+        <h5 class="text-muted">{{ execution.workflow_instance.workflow.name }}</h5>
+        <div class="page-actions">
             {% if execution.status == 'failed' and execution.can_retry %}
             <form method="post" action="{% url 'retry_workflow_execution' execution_id=execution.id %}" class="d-inline">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-warning">Retry Execution</button>
+                <button type="submit" class="btn btn-primary">Retry Execution</button>
             </form>
             {% endif %}
-            
+
             {% if execution.status == 'running' or execution.status == 'pending' %}
             <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#cancelModal">
                 Cancel Execution

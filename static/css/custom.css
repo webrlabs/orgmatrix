@@ -1,442 +1,440 @@
+/* ============================================================
+   OrgMatrix theme — "Illuminating Logic"
+   Dark-first Material Design 3 palette with NETL lime accent,
+   layered on Bootstrap 5.3 (data-bs-theme) so all components inherit.
+   ============================================================ */
+
+/* ---------- Design tokens: Dark (default) ---------- */
+:root {
+  --color-background: #121314;
+  --color-surface-container-lowest: #0d0e0f;
+  --color-surface-container-low: #1b1c1d;
+  --color-surface-container: #1f2021;
+  --color-surface-container-high: #292a2b;
+  --color-surface-container-highest: #343536;
+  --color-surface-bright: #38393a;
+
+  --color-primary: #b4e94e;
+  --color-primary-container: #99cc33;
+  --color-on-primary: #243600;
+  --color-on-primary-container: #1a2700;
+
+  --color-secondary: #b6d086;
+  --color-tertiary: #ffc5fc;
+  --color-error: #ffb4ab;
+
+  --color-on-surface: #e3e2e3;
+  --color-on-surface-variant: #c3c9b1;
+  --color-outline: #8d937d;
+  --color-outline-variant: #3a3f31;
+
+  --shadow-1: 0 1px 2px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.25);
+  --shadow-2: 0 8px 24px rgba(0,0,0,.45);
+}
+
+/* ---------- Design tokens: Light ---------- */
+[data-theme="light"] {
+  --color-background: #fafaf5;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f4f3ee;
+  --color-surface-container: #eeedea;
+  --color-surface-container-high: #e8e7e2;
+  --color-surface-container-highest: #e2e1dc;
+  --color-surface-bright: #ffffff;
+
+  --color-primary: #496800;
+  --color-primary-container: #c8f56e;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #131f00;
+
+  --color-secondary: #576430;
+  --color-tertiary: #8c3494;
+  --color-error: #ba1a1a;
+
+  --color-on-surface: #1b1c18;
+  --color-on-surface-variant: #44483d;
+  --color-outline: #74796a;
+  --color-outline-variant: #c8cdba;
+
+  --shadow-1: 0 1px 2px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.06);
+  --shadow-2: 0 10px 30px rgba(0,0,0,.12);
+}
+
+/* ---------- Map tokens onto Bootstrap variables ---------- */
+:root {
+  --bs-body-bg: var(--color-surface-container-lowest);
+  --bs-body-color: var(--color-on-surface);
+  --bs-body-font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  --bs-emphasis-color: var(--color-on-surface);
+
+  --bs-primary: var(--color-primary);
+  --bs-primary-rgb: 180, 233, 78;
+  --bs-link-color: var(--color-primary);
+  --bs-link-color-rgb: 180, 233, 78;
+  --bs-link-hover-color: var(--color-primary-container);
+
+  --bs-border-color: var(--color-outline-variant);
+  --bs-border-radius: .375rem;
+  --bs-border-radius-sm: .25rem;
+  --bs-border-radius-lg: .5rem;
+
+  --bs-secondary-color: var(--color-on-surface-variant);
+  --bs-secondary-bg: var(--color-surface-container);
+  --bs-tertiary-bg: var(--color-surface-container-low);
+  --bs-heading-color: var(--color-on-surface);
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
 body {
-    /* Dark background gradient */
-    background: linear-gradient(to bottom right, #3a1c71, #d76d77, #ffaf7b);
-    background-attachment: fixed; /* Keep gradient fixed during scroll */
-    color: #f8f9fa; /* Light default text color for contrast */
-    min-height: 100vh; /* Ensure gradient covers full height */
+  background-color: var(--color-surface-container-lowest);
+  color: var(--color-on-surface);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
 }
 
-.footer {
-    margin-top: 2rem;
-    padding: 1rem 0;
-    background-color: #f8f9fa00;
-    text-align: center;
-    color: #212529; /* Dark text color for footer */
-}
-.footer a {
-    color: #0d6efd; /* Standard link color for footer */
-}
-.skill-badge {
-    background-color: #e9ecef; /* Light background for badges */
-    color: #212529; /* Dark text for badges */
-    border-radius: 6px;
-    padding: 0.3rem 0.6rem;
-    margin: 0.2rem;
-    display: inline-block;
-}
-.match-score {
-    font-size: 1.2rem;
-    font-weight: bold;
-}
-.match-score-high {
-    color: #28a745;
-}
-.match-score-medium {
-    color: #fd7e14;
-}
-.match-score-low {
-    color: #dc3545;
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  font-family: 'Public Sans', system-ui, sans-serif;
+  font-weight: 700;
+  color: var(--color-on-surface);
+  letter-spacing: -.01em;
 }
 
-/* Glassmorphism Style */
-.glassmorphic, .card { /* Apply directly to cards for broad effect */
-    background: rgba(255, 255, 255, 0.07);
-    border-radius: 16px;
-    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    padding: 20px;
-    color: #ffffff;
-    margin-bottom: 1.5rem; /* Add some spacing between cards */
+a { text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  vertical-align: middle;
+  line-height: 1;
 }
 
-/* Adjust card body/header/footer if needed */
-.card-body, .card-header, .card-footer {
-    background: transparent; /* Ensure card sections don't override glass effect */
-    color: inherit; /* Inherit light text color */
+/* ============================================================
+   App shell: top bar + sidebar + main
+   ============================================================ */
+.app-topbar {
+  position: fixed; top: 0; left: 0; right: 0; height: 64px; z-index: 1040;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 1rem 0 1.1rem;
+  background: var(--color-background);
+  border-bottom: 1px solid var(--color-outline-variant);
 }
 
-.card .card-title {
-    color: #f8f9fa; /* Ensure card titles are light for glassmorphic cards */
-    margin-bottom: 0.75rem;
+.brand { display: flex; align-items: center; gap: .7rem; text-decoration: none; }
+.brand:hover { text-decoration: none; opacity: .9; }
+.brand-tile {
+  width: 36px; height: 36px; border-radius: 8px;
+  background: var(--color-primary-container); color: var(--color-on-primary-container);
+  display: flex; align-items: center; justify-content: center;
+}
+.brand-tile .material-symbols-outlined { font-size: 22px; }
+.brand-title {
+  font-family: 'Public Sans', sans-serif; font-weight: 800; font-size: 1.2rem;
+  color: var(--color-primary); line-height: 1.1;
+}
+.brand-sub {
+  font-size: .58rem; text-transform: uppercase; letter-spacing: .18em;
+  font-weight: 700; color: var(--color-on-surface-variant);
 }
 
-.card .card-text {
-    color: #e9ecef; /* Slightly dimmer light color for card text for better hierarchy */
+.icon-btn {
+  width: 38px; height: 38px; border-radius: 8px; border: none; background: transparent;
+  color: var(--color-on-surface-variant);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all .15s ease; text-decoration: none;
+}
+.icon-btn:hover { color: var(--color-primary); background: var(--color-surface-container); }
+
+.user-chip {
+  display: inline-flex; align-items: center; gap: .5rem;
+  background: var(--color-surface-container); border: 1px solid var(--color-outline-variant);
+  color: var(--color-on-surface); border-radius: 8px; padding: .3rem .6rem;
+  font-size: .85rem; font-weight: 600; cursor: pointer;
+}
+.user-chip:hover { background: var(--color-surface-container-high); }
+.user-chip .avatar {
+  width: 26px; height: 26px; border-radius: 6px;
+  background: var(--color-primary-container); color: var(--color-on-primary-container);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: .72rem; font-weight: 800;
+}
+.user-chip.dropdown-toggle::after { margin-left: .15rem; }
+
+.app-sidebar {
+  position: fixed; top: 64px; left: 0; bottom: 0; width: 256px; z-index: 1035;
+  overflow-y: auto; padding: .75rem 0 2rem;
+  background: var(--color-surface-container-lowest);
+  border-right: 1px solid var(--color-outline-variant);
+}
+.side-section {
+  font-size: .62rem; text-transform: uppercase; letter-spacing: .13em; font-weight: 800;
+  color: var(--color-on-surface-variant); opacity: .65;
+  padding: 1.1rem 1.25rem .35rem;
+}
+.side-link {
+  display: flex; align-items: center; gap: .85rem;
+  padding: .62rem 1.25rem; font-size: .9rem; font-weight: 500;
+  color: var(--color-on-surface-variant); text-decoration: none;
+  border-left: 3px solid transparent; transition: all .15s ease;
+}
+.side-link:hover {
+  color: var(--color-on-surface); background: var(--color-surface-container-low);
+  text-decoration: none;
+}
+.side-link.active {
+  color: var(--color-primary); background: var(--color-surface-container);
+  border-left-color: var(--color-primary); font-weight: 700;
+}
+.side-link .material-symbols-outlined { font-size: 21px; }
+
+.app-backdrop {
+  position: fixed; inset: 0; z-index: 1034; background: rgba(0,0,0,.5);
+  opacity: 0; visibility: hidden; transition: opacity .2s ease;
+}
+.app-backdrop.show { opacity: 1; visibility: visible; }
+
+.app-main {
+  margin-left: 256px; margin-top: 64px;
+  padding: 1.75rem 1.9rem 2rem;
+  min-height: calc(100vh - 64px);
+}
+.app-footer {
+  margin-top: 3rem; padding-top: 1.25rem;
+  border-top: 1px solid var(--color-outline-variant);
+  color: var(--color-on-surface-variant); font-size: .82rem; text-align: center;
 }
 
-/* Ensure links inside general glassmorphic cards are visible */
-.card a { /* Apply to all links inside cards initially */
-    color: #a0d8f8; /* Light blue for links */
-}
-.card a:hover {
-    color: #ffffff;
+@media (max-width: 991.98px) {
+  .app-sidebar { transform: translateX(-100%); transition: transform .22s ease; box-shadow: var(--shadow-2); }
+  .app-sidebar.open { transform: translateX(0); }
+  .app-main { margin-left: 0; padding: 1.25rem 1rem 2rem; }
 }
 
-/* Specific styles for cards that *explicitly* use .bg-light (e.g., "About OrgMatrix" card header) */
-/* This ensures that if .bg-light is used elsewhere, it still has contrasting text. */
-.card .bg-light, div.bg-light { /* More specific selector for elements with bg-light */
-    background-color: rgba(255, 255, 255, 0.8) !important; /* Make it a bit more opaque if needed */
-    color: #212529 !important; /* Dark text for light backgrounds */
+/* ============================================================
+   Components
+   ============================================================ */
+.card {
+  --bs-card-bg: var(--color-surface-container-low);
+  --bs-card-border-color: var(--color-outline-variant);
+  --bs-card-cap-bg: var(--color-surface-container);
+  --bs-card-color: var(--color-on-surface);
+  background-color: var(--color-surface-container-low);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: .6rem;
+  box-shadow: var(--shadow-1);
+  margin-bottom: 1.5rem;
 }
-.card .bg-light .card-title, div.bg-light .card-title, .card-header.bg-light { /* For titles within .bg-light sections or .bg-light headers */
-    color: #212529 !important;
+.card-header {
+  background: var(--color-surface-container);
+  border-bottom: 1px solid var(--color-outline-variant);
+  font-family: 'Public Sans', sans-serif; font-weight: 700;
 }
-.card .bg-light .card-text, div.bg-light .card-text {
-    color: #495057 !important;
-}
-.card .bg-light a, div.bg-light a {
-    color: #0d6efd !important;
-}
-.card .bg-light a:hover, div.bg-light a:hover {
-    color: #0a58ca !important;
-}
+.card-footer { background: var(--color-surface-container); border-top: 1px solid var(--color-outline-variant); }
+.card-title { color: var(--color-on-surface); font-family: 'Public Sans', sans-serif; }
 
+/* Legacy alias from the old theme — keep markup working */
+.glassmorphic { background: var(--color-surface-container-low); border: 1px solid var(--color-outline-variant); border-radius: .6rem; padding: 1.25rem; }
 
-/* Adjust navbar for better fit with the theme */
-.navbar {
-    background: rgba(0, 0, 0, 0.3);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    z-index: 1030; /* Ensure navbar context is high */
-}
-
-/* Ensure dropdown menus appear above other elements */
-.dropdown-menu {
-    background-color: rgba(50, 50, 50, 0.8); /* Slightly dark, semi-transparent dropdown */
-    backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    z-index: 1050; /* Higher z-index to appear above cards */
-}
-.dropdown-item {
-    color: #f8f9fa; /* Light text for dropdown items */
-}
-.dropdown-item:hover, .dropdown-item:focus {
-    background-color: rgba(255, 255, 255, 0.2); /* Highlight on hover/focus */
-    color: #ffffff;
-}
-.dropdown-divider {
-    border-top: 1px solid rgba(255, 255, 255, 0.2); /* Lighter divider */
-}
-
-
-/* Adjust container background if needed, or make specific sections glassmorphic */
-/* Example: Make main content area slightly less transparent if needed */
-/* .main-content-area { background: rgba(0, 0, 0, 0.2); border-radius: 10px; padding: 20px; } */
-
-/* Ensure form inputs are styled appropriately */
-.form-control {
-    background-color: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #f8f9fa;
-}
-.form-control::placeholder {
-    color: #adb5bd;
-}
-.form-control:focus {
-    background-color: rgba(255, 255, 255, 0.2);
-    border-color: rgba(255, 255, 255, 0.4);
-    color: #f8f9fa;
-    box-shadow: none; /* Remove default Bootstrap focus shadow */
-}
-.form-label {
-    color: #f8f9fa; /* Ensure labels are light */
-}
-
-/* Styling for Bootstrap .form-select dropdowns */
-.form-select {
-    background-color: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #f8f9fa;
-    /* SVG arrow for Bootstrap 5, with a light color stroke */
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23f8f9fa' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
-    background-repeat: no-repeat;
-    background-position: right .75rem center;
-    background-size: 16px 12px;
-}
-
-.form-select:focus {
-    background-color: rgba(255, 255, 255, 0.2);
-    border-color: rgba(255, 255, 255, 0.4);
-    color: #f8f9fa;
-    box-shadow: none; /* Remove default Bootstrap focus shadow */
-}
-
-/* Styling for the <option> elements within a select */
-/* Note: Styling options is limited and browser-dependent */
-.form-select option {
-    background-color: rgba(50, 50, 50, 0.9); /* Dark background for options dropdown */
-    color: #f8f9fa; /* Light text for options */
-}
-/* Attempt to style hover/selected state for options, may not work in all browsers */
-.form-select option:hover,
-.form-select option:checked {
-    background-color: rgba(255, 255, 255, 0.2);
-    color: #ffffff;
-}
-
-
-/* Base button */
-.btn {
-  display: inline-block;
-  padding: 10px 20px;
-  border: none;
-  border-radius: 10px;
-  font-weight: bold;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  color: #ffffff;
-}
-
-/* Primary pink (default action) */
+/* Buttons */
+.btn { font-weight: 600; border-radius: .4rem; }
 .btn-primary {
-  background: rgba(255, 105, 180, 0.25);
+  --bs-btn-bg: var(--color-primary); --bs-btn-border-color: var(--color-primary);
+  --bs-btn-color: var(--color-on-primary);
+  --bs-btn-hover-bg: var(--color-primary-container); --bs-btn-hover-border-color: var(--color-primary-container);
+  --bs-btn-hover-color: var(--color-on-primary);
+  --bs-btn-active-bg: var(--color-primary-container); --bs-btn-active-border-color: var(--color-primary-container);
+  --bs-btn-active-color: var(--color-on-primary);
+  --bs-btn-disabled-bg: var(--color-primary); --bs-btn-disabled-border-color: var(--color-primary);
+  --bs-btn-disabled-color: var(--color-on-primary);
 }
-.btn-primary:hover,
-.btn-primary:focus {
-  background: rgba(255, 105, 180, 0.45);
-  box-shadow: 0 0 10px rgba(255, 105, 180, 0.4);
+.btn-outline-primary {
+  --bs-btn-color: var(--color-primary); --bs-btn-border-color: var(--color-primary);
+  --bs-btn-hover-bg: var(--color-primary); --bs-btn-hover-border-color: var(--color-primary);
+  --bs-btn-hover-color: var(--color-on-primary);
+  --bs-btn-active-bg: var(--color-primary); --bs-btn-active-color: var(--color-on-primary);
 }
-
-/* Secondary gray (supporting actions) */
 .btn-secondary {
-  background: rgba(255, 255, 255, 0.1);
+  --bs-btn-bg: var(--color-surface-container-high); --bs-btn-border-color: var(--color-outline-variant);
+  --bs-btn-color: var(--color-on-surface);
+  --bs-btn-hover-bg: var(--color-surface-bright); --bs-btn-hover-border-color: var(--color-outline);
+  --bs-btn-hover-color: var(--color-on-surface);
 }
-.btn-secondary:hover,
-.btn-secondary:focus {
-  background: rgba(255, 255, 255, 0.2);
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
-}
-
-/* Optional: Danger variant */
-.btn-danger {
-  background: rgba(255, 60, 60, 0.2);
-}
-.btn-danger:hover,
-.btn-danger:focus {
-  background: rgba(255, 60, 60, 0.4);
-  box-shadow: 0 0 10px rgba(255, 60, 60, 0.3);
+.btn-outline-secondary {
+  --bs-btn-color: var(--color-on-surface-variant); --bs-btn-border-color: var(--color-outline-variant);
+  --bs-btn-hover-bg: var(--color-surface-container-high); --bs-btn-hover-border-color: var(--color-outline);
+  --bs-btn-hover-color: var(--color-on-surface);
 }
 
-/* Adjust alerts */
-.alert {
-    background-color: rgba(0, 0, 0, 0.4); /* Darker background for alerts */
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #f8f9fa;
+/* Legacy .glass-button (used on home & a few templates) -> themed buttons */
+.glass-button {
+  display: inline-block; padding: .5rem 1.1rem; border-radius: .4rem; font-weight: 600;
+  background: var(--color-primary); color: var(--color-on-primary);
+  border: 1px solid var(--color-primary); text-decoration: none; transition: all .15s ease;
 }
-.alert-success { background-color: rgba(40, 167, 69, 0.5); }
-.alert-danger { background-color: rgba(220, 53, 69, 0.5); }
-.alert-warning { background-color: rgba(255, 193, 7, 0.5); }
-.alert-info { background-color: rgba(23, 162, 184, 0.5); }
+.glass-button:hover {
+  background: var(--color-primary-container); border-color: var(--color-primary-container);
+  color: var(--color-on-primary); text-decoration: none;
+}
+.glass-button.gray {
+  background: var(--color-surface-container-high); color: var(--color-on-surface);
+  border-color: var(--color-outline-variant);
+}
+.glass-button.gray:hover { background: var(--color-surface-bright); border-color: var(--color-outline); color: var(--color-on-surface); }
 
-/* Table Styles */
+/* Links */
+a { color: var(--color-primary); }
+a:hover { color: var(--color-primary-container); }
+
+/* Forms */
+.form-control, .form-select {
+  background-color: var(--color-surface-container-low);
+  border: 1px solid var(--color-outline-variant);
+  color: var(--color-on-surface);
+}
+.form-control::placeholder { color: var(--color-on-surface-variant); opacity: .6; }
+.form-control:focus, .form-select:focus {
+  background-color: var(--color-surface-container);
+  border-color: var(--color-primary);
+  color: var(--color-on-surface);
+  box-shadow: 0 0 0 .2rem rgba(180, 233, 78, .18);
+}
+.form-label { color: var(--color-on-surface); font-weight: 500; }
+.form-text { color: var(--color-on-surface-variant); }
+
+/* Dropdowns */
+.dropdown-menu {
+  --bs-dropdown-bg: var(--color-surface-container);
+  --bs-dropdown-border-color: var(--color-outline-variant);
+  --bs-dropdown-link-color: var(--color-on-surface);
+  --bs-dropdown-link-hover-bg: var(--color-surface-container-high);
+  --bs-dropdown-link-hover-color: var(--color-on-surface);
+  --bs-dropdown-link-active-bg: var(--color-primary);
+  --bs-dropdown-link-active-color: var(--color-on-primary);
+  box-shadow: var(--shadow-2); border-radius: .5rem; padding: .35rem;
+}
+.dropdown-item { border-radius: .35rem; display: flex; align-items: center; gap: .6rem; font-size: .9rem; }
+.dropdown-item .material-symbols-outlined { font-size: 19px; color: var(--color-on-surface-variant); }
+.dropdown-header { color: var(--color-on-surface-variant); font-weight: 800; text-transform: uppercase; font-size: .65rem; letter-spacing: .1em; }
+
+/* Tables */
 .table {
-    color: #f8f9fa; /* Light text for tables */
-    /* The table itself might be inside a card, so its own background can be transparent */
-}
-.table th,
-.table td {
-    background-color: transparent; /* Cells transparent by default */
-    border-color: rgba(255, 255, 255, 0.2); /* Light border for cells */
-    vertical-align: middle;
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--color-on-surface);
+  --bs-table-border-color: var(--color-outline-variant);
+  --bs-table-striped-bg: rgba(255,255,255,.025);
+  --bs-table-striped-color: var(--color-on-surface);
+  --bs-table-hover-bg: var(--color-surface-container);
+  --bs-table-hover-color: var(--color-on-surface);
+  vertical-align: middle;
 }
 .table thead th {
-    background-color: rgba(255, 255, 255, 0.1); /* Slightly opaque header */
-    color: #f8f9fa;
-    border-bottom-width: 2px; /* Stronger border for header bottom */
-}
-.table-striped > tbody > tr:nth-of-type(odd) > * {
-    background-color: rgba(255, 255, 255, 0.05); /* Very subtle striping */
-    color: #f8f9fa;
-}
-.table-hover > tbody > tr:hover > * {
-    background-color: rgba(255, 255, 255, 0.15); /* Hover effect */
-    color: #f8f9fa;
-}
-.table a {
-    color: #a0d8f8; /* Light blue for links in tables */
-}
-.table a:hover {
-    color: #ffffff;
+  background: var(--color-surface-container);
+  color: var(--color-on-surface-variant);
+  text-transform: uppercase; font-size: .72rem; letter-spacing: .06em; font-weight: 700;
+  border-bottom: 2px solid var(--color-outline-variant);
 }
 
-/* If a table is directly on the page (not in a card), it might need its own glassmorphic container */
-/* For example, if you have <table class="table glassmorphic-table"> */
-.glassmorphic-table {
-     background: rgba(60, 30, 90, 0.25);
-     backdrop-filter: blur(10px);
-     -webkit-backdrop-filter: blur(10px);
-     border-radius: 15px;
-     border: 1px solid rgba(255, 255, 255, 0.2);
-     padding: 1rem; /* Add padding if table is standalone glassmorphic element */
+/* Badges — keep semantic colors readable, fix lime primary contrast */
+.badge { font-weight: 700; letter-spacing: .02em; }
+.badge.bg-primary, .badge.text-bg-primary { color: var(--color-on-primary) !important; }
+.text-primary { color: var(--color-primary) !important; }
+
+/* Alerts */
+.alert { border-radius: .5rem; border: 1px solid transparent; }
+.alert-success { background: rgba(153,204,51,.14); border-color: rgba(153,204,51,.35); color: #cde89a; }
+.alert-danger, .alert-error { background: rgba(255,120,110,.14); border-color: rgba(255,120,110,.35); color: #ffb4ab; }
+.alert-warning { background: rgba(255,193,7,.14); border-color: rgba(255,193,7,.35); color: #ffd479; }
+.alert-info { background: rgba(120,190,255,.14); border-color: rgba(120,190,255,.35); color: #acd4ff; }
+[data-theme="light"] .alert-success { color: #2f4500; }
+[data-theme="light"] .alert-danger, [data-theme="light"] .alert-error { color: #7a1410; }
+[data-theme="light"] .alert-warning { color: #6b5200; }
+[data-theme="light"] .alert-info { color: #0b4a7a; }
+
+/* List groups */
+.list-group {
+  --bs-list-group-bg: transparent;
+  --bs-list-group-color: var(--color-on-surface);
+  --bs-list-group-border-color: var(--color-outline-variant);
+  --bs-list-group-action-hover-bg: var(--color-surface-container);
+  --bs-list-group-action-hover-color: var(--color-on-surface);
 }
 
-/* Styling for list-group-items within .card to match the dark theme */
-.card .list-group-item {
-    background-color: transparent; /* Make list items transparent */
-    border-color: rgba(255, 255, 255, 0.125); /* Light border for separation */
-    color: #f8f9fa; /* Light text color for items */
-    padding-top: 0.5rem; /* Add some top padding */
-    padding-bottom: 0.5rem; /* Add some bottom padding */
-    margin-bottom: 0.25rem; /* Small margin between items */
-    border-radius: 0.25rem; /* Optional: slight rounding of item corners */
-}
+/* Nav tabs / pills */
+.nav-tabs { --bs-nav-tabs-border-color: var(--color-outline-variant); --bs-nav-tabs-link-active-bg: var(--color-surface-container-low); --bs-nav-tabs-link-active-color: var(--color-primary); }
+.nav-pills { --bs-nav-pills-link-active-bg: var(--color-primary); --bs-nav-pills-link-active-color: var(--color-on-primary); }
+.nav-link { color: var(--color-on-surface-variant); }
+.nav-link:hover { color: var(--color-on-surface); }
 
-.card .list-group-item:last-child {
-    margin-bottom: 0; /* No margin for the last item */
-}
+/* Progress */
+.progress { background: var(--color-surface-container-high); }
+.progress-bar { background-color: var(--color-primary); color: var(--color-on-primary); }
 
-.card .list-group-item-action:hover,
-.card .list-group-item-action:focus {
-    background-color: rgba(255, 255, 255, 0.1); /* Subtle hover/focus effect */
-    color: #ffffff; /* Ensure text remains light on hover/focus */
+/* Stat tiles (dashboards) */
+.stat-tile {
+  display: flex; align-items: center; gap: 1rem; padding: 1.1rem 1.25rem;
+  background: var(--color-surface-container-low); border: 1px solid var(--color-outline-variant);
+  border-radius: .6rem; text-decoration: none; color: var(--color-on-surface); transition: all .15s ease;
 }
+.stat-tile:hover { background: var(--color-surface-container); border-color: var(--color-outline); text-decoration: none; transform: translateY(-1px); }
+.stat-tile .material-symbols-outlined { font-size: 34px; color: var(--color-primary); }
+.stat-tile .stat-value { font-family: 'Public Sans', sans-serif; font-weight: 800; font-size: 1.6rem; line-height: 1.1; }
+.stat-tile .stat-label { color: var(--color-on-surface-variant); font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; }
 
-/* Ensure text elements within these list items are light */
-.card .list-group-item h1,
-.card .list-group-item h2,
-.card .list-group-item h3,
-.card .list-group-item h4,
-.card .list-group-item h5,
-.card .list-group-item h6,
-.card .list-group-item p,
-.card .list-group-item div,
-.card .list-group-item small { /* Target small as well for dates, assigned to etc. */
-    color: #f8f9fa !important; /* Force light text color */
-}
+/* Page action bar (header buttons on detail pages) */
+.page-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
 
-/* Ensure links within these list items are styled for dark background */
-.card .list-group-item a:not(.btn) {
-    color: #a0d8f8 !important; /* Light blue for links, consistent with other card links */
+/* Domain helpers (used across templates) */
+.skill-badge {
+  display: inline-block; background: var(--color-surface-container-high);
+  color: var(--color-on-surface); border: 1px solid var(--color-outline-variant);
+  border-radius: 6px; padding: .25rem .55rem; margin: .15rem; font-size: .8rem;
 }
-.card .list-group-item a:not(.btn):hover {
-    color: #ffffff !important; /* White on hover */
-}
+.match-score { font-size: 1.2rem; font-weight: 800; }
+.match-score-high { color: var(--color-primary); }
+.match-score-medium { color: #ffc658; }
+.match-score-low { color: var(--color-error); }
 
-/* Style for .text-muted within these list items */
-.card .list-group-item .text-muted {
-    color: #adb5bd !important; /* Lighter muted color for dark background */
-}
+.text-muted { color: var(--color-on-surface-variant) !important; }
+/* Legacy templates use .text-dark assuming light cards; keep it readable on our surfaces. */
+.text-dark { color: var(--color-on-surface) !important; }
 
-/* Skill badges inside these list items (already styled globally, but ensure contrast if needed) */
-.card .list-group-item .skill-badge {
-    background-color: rgba(255, 255, 255, 0.15); /* Slightly transparent white */
-    color: #f8f9fa; /* Light text */
-    border: 1px solid rgba(255, 255, 255, 0.2);
+/* Legacy light/colored panels from pre-theme templates — keep readable on dark surfaces */
+.bg-light {
+  background-color: var(--color-surface-container-high) !important;
+  color: var(--color-on-surface) !important;
 }
+.bg-light h1, .bg-light h2, .bg-light h3, .bg-light h4, .bg-light h5, .bg-light h6, .bg-light p {
+  color: var(--color-on-surface) !important;
+}
+/* Lime primary fills need dark text, not white */
+.card-header.bg-primary, .bg-primary.text-white { color: var(--color-on-primary) !important; }
+.table-light, .table-secondary { --bs-table-bg: var(--color-surface-container-high); --bs-table-color: var(--color-on-surface); }
 
-/* Status badges (bg-primary, bg-secondary etc.) inside these list items */
-/* These are Bootstrap classes, ensure they remain visible */
-.card .list-group-item .badge.bg-secondary {
-    background-color: #6c757d !important; /* Keep original Bootstrap colors */
-    color: #fff !important;
-}
-.card .list-group-item .badge.bg-primary {
-    background-color: #0d6efd !important;
-    color: #fff !important;
-}
-.card .list-group-item .badge.bg-success {
-    background-color: #198754 !important;
-    color: #fff !important;
-}
-.card .list-group-item .badge.bg-danger {
-    background-color: #dc3545 !important;
-    color: #fff !important;
-}
-.card .list-group-item .badge.bg-warning { /* For text-dark badges */
-    background-color: #ffc107 !important; 
-    color: #000 !important; /* Keep dark text for yellow warning */
-}
+/* Scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--color-surface-container-lowest); }
+::-webkit-scrollbar-thumb { background: var(--color-surface-container-highest); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-outline); }
 
-/* Specific overrides for status text like '✓ Completed' or '⚠️ Overdue' */
-.card .list-group-item small.text-success,
-.card .list-group-item span.text-success {
-    color: #28a745 !important; /* Brighter success green */
-}
-.card .list-group-item small.text-danger,
-.card .list-group-item span.text-danger {
-    color: #dc3545 !important; /* Standard danger red */
-}
-
-/* --- Select2 Glassmorphism Styles --- */
-
-/* Style the main Select2 selection box like a form-control */
+/* Select2 — align with form controls */
 .select2-container--bootstrap-5 .select2-selection {
-    background-color: rgba(255, 255, 255, 0.1) !important; /* Override theme */
-    border: 1px solid rgba(255, 255, 255, 0.2) !important; /* Override theme */
-    color: #f8f9fa !important; /* Ensure text is light */
-    /* Use default theme radius, padding, height */
-    box-shadow: none !important; /* Remove theme's box-shadow */
+  background-color: var(--color-surface-container-low) !important;
+  border-color: var(--color-outline-variant) !important;
+  color: var(--color-on-surface) !important;
 }
-
-/* Style the text inside the selection box */
-.select2-container--bootstrap-5 .select2-selection .select2-selection__rendered {
-    color: #f8f9fa !important;
-}
-/* Style the placeholder text */
-.select2-container--bootstrap-5 .select2-selection .select2-selection__placeholder {
-    color: #adb5bd !important; /* Match form-control placeholder */
-}
-
-/* Style the dropdown arrow */
-.select2-container--bootstrap-5 .select2-selection .select2-selection__arrow b {
-    border-color: #f8f9fa transparent transparent transparent !important; /* Light arrow */
-}
-.select2-container--bootstrap-5.select2-container--open .select2-selection .select2-selection__arrow b {
-    border-color: transparent transparent #f8f9fa transparent !important; /* Light arrow when open */
-}
-
-/* Style the dropdown container */
+.select2-container--bootstrap-5 .select2-selection__rendered { color: var(--color-on-surface) !important; }
 .select2-container--bootstrap-5 .select2-dropdown {
-    background-color: rgba(50, 50, 50, 0.85) !important; /* Match dropdown-menu, slightly more opaque */
-    backdrop-filter: blur(5px) !important;
-    -webkit-backdrop-filter: blur(5px) !important;
-    border: 1px solid rgba(255, 255, 255, 0.2) !important;
-    border-radius: .375rem !important; /* Match Bootstrap dropdown radius */
-    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1) !important; /* Match card shadow */
-    color: #f8f9fa !important;
+  background-color: var(--color-surface-container) !important;
+  border-color: var(--color-outline-variant) !important;
+  color: var(--color-on-surface) !important;
 }
-
-/* Style the search box within the dropdown */
-.select2-container--bootstrap-5 .select2-dropdown .select2-search__field {
-    background-color: rgba(255, 255, 255, 0.1) !important;
-    border: 1px solid rgba(255, 255, 255, 0.2) !important;
-    color: #f8f9fa !important;
-    border-radius: .375rem !important;
+.select2-container--bootstrap-5 .select2-results__option--highlighted {
+  background-color: var(--color-primary) !important; color: var(--color-on-primary) !important;
 }
-.select2-container--bootstrap-5 .select2-dropdown .select2-search__field::placeholder {
-    color: #adb5bd !important;
+.select2-container--bootstrap-5 .select2-search__field {
+  background-color: var(--color-surface-container-low) !important;
+  border-color: var(--color-outline-variant) !important;
+  color: var(--color-on-surface) !important;
 }
-
-/* Style the result items */
-.select2-container--bootstrap-5 .select2-dropdown .select2-results__option {
-    color: #f8f9fa !important;
-    padding: .5rem .75rem !important; /* Adjust padding if needed */
-}
-
-/* Style highlighted/selected result item */
-.select2-container--bootstrap-5 .select2-dropdown .select2-results__option--highlighted {
-    background-color: rgba(255, 255, 255, 0.2) !important;
-    color: #ffffff !important;
-}
-.select2-container--bootstrap-5 .select2-dropdown .select2-results__option[aria-selected=true] {
-    background-color: rgba(255, 255, 255, 0.15) !important; /* Slightly different background for selected */
-    color: #ffffff !important;
-}
-
-/* Apply focus styles similar to form-control */
-.select2-container--bootstrap-5.select2-container--focus .select2-selection,
-.select2-container--bootstrap-5.select2-container--open .select2-selection {
-    box-shadow: none !important; /* Remove focus shadow */
-    border-color: rgba(255, 255, 255, 0.4) !important; /* Match form-control focus border */
-    background-color: rgba(255, 255, 255, 0.2) !important; /* Match form-control focus background */
-}
-
-/* --- End Select2 Glassmorphism Styles --- */

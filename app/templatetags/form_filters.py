@@ -11,6 +11,14 @@ def addclass(field, css_class):
     return field
 
 @register.filter
+def get_item(mapping, key):
+    """Look up a value in a dict by key (templates can't use variable subscripts)."""
+    try:
+        return mapping.get(key)
+    except AttributeError:
+        return None
+
+@register.filter
 def dictsumattr(value, arg):
     """Sum a particular attribute value across all objects in a list/queryset"""
     if not value:

@@ -45,9 +45,7 @@
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-md-8">
-            {% if execution %}
+    {% if execution %}
             <!-- Result Display -->
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-success text-white">
@@ -286,69 +284,6 @@
                     </form>
                 </div>
             </div>
-        </div>
-        
-        <div class="col-md-4">
-            <!-- Analysis Tips -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-info text-white">
-                    <h5 class="mb-0">Analysis Tips</h5>
-                </div>
-                <div class="card-body">
-                    <ul class="list-group list-group-flush">
-                        <li class="list-group-item">
-                            <strong>Document Selection</strong> - Choose a document that you need to analyze quickly
-                        </li>
-                        <li class="list-group-item">
-                            <strong>Analysis Type</strong> - Select the most appropriate analysis for your needs
-                        </li>
-                        <li class="list-group-item">
-                            <strong>Custom Analysis</strong> - For more control, write specific instructions
-                        </li>
-                        <li class="list-group-item">
-                            <strong>Response Length</strong> - Choose based on the complexity of your document
-                        </li>
-                        <li class="list-group-item">
-                            <strong>Creativity</strong> - Lower values for factual analysis, higher for creative insights
-                        </li>
-                    </ul>
-                </div>
-            </div>
-            
-            <!-- Recent Analyses -->
-            <div class="card shadow-sm mt-4">
-                <div class="card-header bg-secondary text-white">
-                    <h5 class="mb-0">What You Can Do</h5>
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <h6><i class="fas fa-file-alt me-2"></i> Document Summaries</h6>
-                        <p class="small text-muted">Generate concise summaries of lengthy documents to quickly grasp their main points.</p>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <h6><i class="fas fa-list me-2"></i> Key Point Extraction</h6>
-                        <p class="small text-muted">Extract the most important information from reports and research papers.</p>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <h6><i class="fas fa-tasks me-2"></i> Action Item Identification</h6>
-                        <p class="small text-muted">Automatically extract tasks and responsibilities from meeting notes and emails.</p>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <h6><i class="fas fa-question-circle me-2"></i> Document Q&A</h6>
-                        <p class="small text-muted">Ask specific questions about a document and get accurate answers.</p>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <h6><i class="fas fa-user-tag me-2"></i> Entity Recognition</h6>
-                        <p class="small text-muted">Identify people, organizations, dates, and locations mentioned in text.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
 {% endblock %}
 

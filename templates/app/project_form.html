@@ -7,7 +7,7 @@
 
 {% block content %}
 <div class="row">
-    <div class="col-md-8">
+    <div class="col-lg-8">
         <div class="card">
             <div class="card-body">
                 <form method="post">
@@ -65,38 +65,6 @@
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-body">
-                <h3 class="card-title">Information</h3>
-                <div class="card-body">
-                    <p>
-                        {% if form.instance.pk %}
-                            Update your project details to improve matching accuracy.
-                        {% else %}
-                            Create a new project with relevant details and required skills.
-                        {% endif %}
-                    </p>
-                    <ul>
-                        <li><strong>Title:</strong> A clear, descriptive name for the project</li>
-                        <li><strong>Description:</strong> Detailed explanation of the project goals and scope</li>
-                        <li><strong>Required Skills:</strong> Skills needed for the project, separated by commas</li>
-                    </ul>
-                    <div class="alert alert-info">
-                        <strong>Tip:</strong> Be specific with required skills to get more accurate personnel matches.
-                    </div>
-                    
-                    {% if form.instance.pk %}
-                    <div class="alert alert-warning">
-                        <strong>Note:</strong> Changing required skills will automatically recalculate 
-                        personnel matches for this project when you save.
-                    </div>
-                    {% endif %}
-                </div>
             </div>
         </div>
     </div>

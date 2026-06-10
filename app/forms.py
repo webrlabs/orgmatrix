@@ -59,33 +59,98 @@ class ProjectForm(forms.ModelForm):
         }
 
 class TaskForm(forms.ModelForm):
+    """Form for creating and editing tasks. The project is set by the view and
+    rendered as a hidden field; skills are entered as comma-separated text."""
+    required_skills = forms.CharField(
+        widget=forms.Textarea(attrs={'rows': 3}),
+        help_text='Enter skills separated by commas (e.g. Python, JavaScript, AWS)',
+        required=False
+    )
+
     class Meta:
         model = Task
-        fields = ['title', 'description', 'status', 'assigned_to', 'start_date', 'end_date',
-                 'estimated_annual_cost', 'obligated_cost', 'available_funds']
+        fields = [
+            'project', 'title', 'description', 'status', 'required_skills',
+            'start_date', 'end_date',
+            'estimated_annual_cost', 'obligated_cost', 'available_funds'
+        ]
         widgets = {
-            'description': forms.Textarea(attrs={'rows': 5}),
             'start_date': forms.DateInput(attrs={'type': 'date'}),
             'end_date': forms.DateInput(attrs={'type': 'date'}),
+            'description': forms.Textarea(attrs={'rows': 3}),
+            'estimated_annual_cost': forms.NumberInput(attrs={'step': '0.01'}),
+            'obligated_cost': forms.NumberInput(attrs={'step': '0.01'}),
+            'available_funds': forms.NumberInput(attrs={'step': '0.01'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        project = kwargs.pop('project', None)
+        super().__init__(*args, **kwargs)
+        if project:
+            self.fields['project'].initial = project
+            self.fields['project'].widget = forms.HiddenInput()
+        if self.instance.pk and self.instance.required_skills:
+            self.initial['required_skills'] = ', '.join(self.instance.required_skills)
+
+    def clean_required_skills(self):
+        skills_text = self.cleaned_data.get('required_skills', '')
+        if skills_text:
+            return [s.strip() for s in skills_text.split(',') if s.strip()]
+        return []
+
+    def clean(self):
+        cleaned_data = super().clean()
+        start_date = cleaned_data.get('start_date')
+        end_date = cleaned_data.get('end_date')
+        if start_date and end_date and start_date > end_date:
+            raise forms.ValidationError("End date cannot be before start date.")
+        project = cleaned_data.get('project')
+        if project and project.start_date and start_date and start_date < project.start_date:
+            raise forms.ValidationError("Task cannot start before the project starts.")
+        if project and project.end_date and end_date and end_date > project.end_date:
+            raise forms.ValidationError("Task cannot end after the project ends.")
+        return cleaned_data
+
+    def save(self, commit=True):
+        task = super().save(commit=False)
+        task.required_skills = self.cleaned_data.get('required_skills', [])
+        if commit:
+            task.save()
+        return task
 
 class MilestoneForm(forms.ModelForm):
+    """Form for creating and editing milestones (project set by the view)."""
     class Meta:
         model = Milestone
-        fields = ['title', 'description', 'date', 'completed']
+        fields = ['project', 'title', 'description', 'date', 'completed']
         widgets = {
-            'description': forms.Textarea(attrs={'rows': 5}),
             'date': forms.DateInput(attrs={'type': 'date'}),
+            'description': forms.Textarea(attrs={'rows': 3}),
         }
 
+    def __init__(self, *args, **kwargs):
+        project = kwargs.pop('project', None)
+        super().__init__(*args, **kwargs)
+        if project:
+            self.fields['project'].initial = project
+            self.fields['project'].widget = forms.HiddenInput()
+
 class DeliverableForm(forms.ModelForm):
+    """Form for creating and editing deliverables (project set by the view)."""
     class Meta:
         model = Deliverable
-        fields = ['title', 'description', 'due_date', 'delivered']
+        fields = ['project', 'title', 'description', 'due_date', 'delivered']
         widgets = {
-            'description': forms.Textarea(attrs={'rows': 5}),
             'due_date': forms.DateInput(attrs={'type': 'date'}),
+            'description': forms.Textarea(attrs={'rows': 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        project = kwargs.pop('project', None)
+        super().__init__(*args, **kwargs)
+        if project:
+            self.fields['project'].initial = project
+            self.fields['project'].widget = forms.HiddenInput()
 
 class TaskAssignmentForm(forms.ModelForm):
     class Meta:

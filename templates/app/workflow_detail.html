@@ -91,10 +91,7 @@
         </div>
     </div>
 
-    <div class="row">
-        <!-- Workflow Information -->
-        <div class="col-md-8">
-            <!-- Workflow Statistics -->
+    <!-- Workflow Statistics -->
             <div class="workflow-stats">
                 <h5 class="mb-3"><i class="fas fa-chart-bar mr-2"></i>Workflow Statistics</h5>
                 <div class="row text-center">
@@ -164,94 +161,66 @@
                     {% endif %}
                 </div>
             </div>
-        </div>
 
-        <!-- Sidebar -->
-        <div class="col-md-4">
-            <!-- Workflow Metadata -->
-            <div class="card mb-3">
-                <div class="card-header">
-                    <h6 class="mb-0"><i class="fas fa-info-circle mr-2"></i>Workflow Information</h6>
+    <!-- Workflow Information -->
+    <div class="card mt-4">
+        <div class="card-header"><i class="fas fa-info-circle mr-2"></i>Workflow Information</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <small class="text-muted">Created by:</small><br>
+                    <strong>{{ workflow.created_by.name }}</strong>
                 </div>
-                <div class="card-body">
-                    <div class="mb-2">
-                        <small class="text-muted">Created by:</small><br>
-                        <strong>{{ workflow.created_by.name }}</strong>
-                    </div>
-                    <div class="mb-2">
-                        <small class="text-muted">Created:</small><br>
-                        <small>{{ workflow.created_at|date:"M j, Y g:i A" }}</small>
-                    </div>
-                    <div class="mb-2">
-                        <small class="text-muted">Last modified:</small><br>
-                        <small>{{ workflow.updated_at|date:"M j, Y g:i A" }}</small>
-                    </div>
-                    <div class="mb-2">
-                        <small class="text-muted">Routing Type:</small><br>
-                        <span class="badge badge-{% if workflow.routing_type == 'series' %}primary{% elif workflow.routing_type == 'parallel' %}info{% else %}warning{% endif %}">
-                            {{ workflow.get_routing_type_display }}
-                        </span>
-                    </div>
-                    <div class="mb-0">
-                        <small class="text-muted">Status:</small><br>
-                        <span class="badge badge-{% if workflow.is_active %}success{% else %}secondary{% endif %}">
-                            {% if workflow.is_active %}Active{% else %}Inactive{% endif %}
-                        </span>
-                    </div>
+                <div class="col-md-3">
+                    <small class="text-muted">Created:</small><br>
+                    <small>{{ workflow.created_at|date:"M j, Y g:i A" }}</small>
                 </div>
-            </div>
-
-            <!-- Recent Activity -->
-            {% if recent_instances %}
-            <div class="card">
-                <div class="card-header">
-                    <h6 class="mb-0"><i class="fas fa-clock mr-2"></i>Recent Activity</h6>
+                <div class="col-md-3">
+                    <small class="text-muted">Last modified:</small><br>
+                    <small>{{ workflow.updated_at|date:"M j, Y g:i A" }}</small>
                 </div>
-                <div class="card-body">
-                    {% for instance in recent_instances %}
-                    <div class="instance-card card instance-{{ instance.status }}">
-                        <div class="card-body p-2">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <div>
-                                    <h6 class="mb-1">{{ instance.document.title|truncatechars:30 }}</h6>
-                                    <small class="text-muted">{{ instance.initiated_by.name }}</small>
-                                </div>
-                                <div class="text-right">
-                                    <span class="badge badge-{% if instance.status == 'completed' %}success{% elif instance.status == 'rejected' %}danger{% else %}warning{% endif %}">
-                                        {{ instance.get_status_display }}
-                                    </span>
-                                    <br>
-                                    <small class="text-muted">{{ instance.initiated_at|date:"M j" }}</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    {% endfor %}
-                    
-                    <div class="text-center mt-3">
-                        <a href="{% url 'workflow_instance_list' %}?workflow={{ workflow.id }}" class="btn btn-sm btn-outline-primary">
-                            View All Instances
-                        </a>
-                    </div>
-                </div>
-            </div>
-            {% endif %}
-
-            <!-- Actions -->
-            <div class="card mt-3">
-                <div class="card-body">
-                    <h6 class="mb-3">Actions</h6>
-                    <div class="d-grid gap-2">
-                        <a href="{% url 'workflow_list' %}" class="btn btn-outline-secondary">
-                            <i class="fas fa-arrow-left mr-2"></i>Back to Workflows
-                        </a>
-                        <a href="{% url 'workflow_instance_list' %}" class="btn btn-outline-info">
-                            <i class="fas fa-list mr-2"></i>View All Instances
-                        </a>
-                    </div>
+                <div class="col-md-3">
+                    <small class="text-muted">Routing Type:</small><br>
+                    <span class="badge badge-{% if workflow.routing_type == 'series' %}primary{% elif workflow.routing_type == 'parallel' %}info{% else %}warning{% endif %}">
+                        {{ workflow.get_routing_type_display }}
+                    </span>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- Recent Activity -->
+    {% if recent_instances %}
+    <div class="card mt-4">
+        <div class="card-header"><i class="fas fa-clock mr-2"></i>Recent Activity</div>
+        <div class="card-body">
+            {% for instance in recent_instances %}
+            <div class="instance-card card instance-{{ instance.status }}">
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="mb-1">{{ instance.document.title|truncatechars:30 }}</h6>
+                            <small class="text-muted">{{ instance.initiated_by.name }}</small>
+                        </div>
+                        <div class="text-right">
+                            <span class="badge badge-{% if instance.status == 'completed' %}success{% elif instance.status == 'rejected' %}danger{% else %}warning{% endif %}">
+                                {{ instance.get_status_display }}
+                            </span>
+                            <br>
+                            <small class="text-muted">{{ instance.initiated_at|date:"M j" }}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            <div class="text-center mt-3">
+                <a href="{% url 'workflow_instance_list' %}?workflow={{ workflow.id }}" class="btn btn-sm btn-outline-primary">
+                    View All Instances
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

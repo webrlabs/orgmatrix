@@ -6,295 +6,102 @@
 
 {% block extra_css %}
 <style>
-    .document-card {
-        margin-bottom: 1.5rem;
-    }
-    
-    .metadata-item {
-        margin-bottom: 0.5rem;
-    }
-    
-    .tag-badge {
-        background-color: #e2e3e5;
-        color: #41464b;
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.25rem;
-        margin-right: 0.25rem;
-        margin-bottom: 0.25rem;
-        display: inline-block;
-        font-size: 0.75rem;
-    }
-    
-    .document-actions {
-        background-color: #f8f9fa;
-        padding: 1rem;
-        border-radius: 0.25rem;
-        margin-bottom: 1rem;
-    }
-    
-    .status-badge {
-        font-size: 0.9rem;
-        padding: 0.375rem 0.75rem;
-        border-radius: 0.25rem;
-    }
-    
-    .status-draft { background-color: #e2e3e5; color: #41464b; }
-    .status-pending { background-color: #fff3cd; color: #856404; }
-    .status-approved { background-color: #d4edda; color: #155724; }
-    .status-rejected { background-color: #f8d7da; color: #721c24; }
-    .status-archived { background-color: #d3d3d3; color: #333333; }
-    
-    .approval-history {
-        margin-top: 2rem;
-    }
-    
-    .approval-item {
-        padding: 1rem;
-        border-left: 3px solid #6c757d;
-        margin-bottom: 1rem;
-        background-color: #f8f9fa;
-    }
-    
-    .approval-item-pending {
-        border-left-color: #ffc107;
-    }
-    
-    .approval-item-approved {
-        border-left-color: #28a745;
-    }
-    
-    .approval-item-rejected {
-        border-left-color: #dc3545;
-    }
-    
+    .metadata-item { margin-bottom: 0.5rem; }
     .file-preview {
-        height: 500px;
-        border: 1px solid #dee2e6;
-        border-radius: 0.25rem;
-        margin-bottom: 1rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: #f8f9fa;
+        height: 480px; border: 1px solid var(--color-outline-variant); border-radius: .5rem;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--color-surface-container); overflow: hidden;
     }
-    
-    .file-icon {
-        font-size: 5rem;
-        color: #6c757d;
+    .file-preview object, .file-preview img { width: 100%; height: 100%; object-fit: contain; }
+    .file-icon { font-size: 4rem; color: var(--color-on-surface-variant); }
+    .approval-item {
+        padding: 1rem; border-left: 3px solid var(--color-outline);
+        border-radius: .4rem; background: var(--color-surface-container); margin-bottom: .75rem;
     }
+    .approval-item-pending { border-left-color: #ffc658; }
+    .approval-item-approved { border-left-color: var(--color-primary); }
+    .approval-item-rejected { border-left-color: var(--color-error); }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="row">
-    <div class="col-md-8">
-        <div class="document-card card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h3 class="mb-0 card-title">Document Details</h3>
-                <span class="status-badge status-{{ document.status }}">{{ document.get_status_display }}</span>
-            </div>
-            
+<div class="page-actions">
+    <a href="{% url 'document_download' document.id %}" class="btn btn-primary"><span class="material-symbols-outlined me-1">download</span>Download</a>
+    <a href="{% url 'document_update' document.id %}" class="btn btn-outline-primary"><span class="material-symbols-outlined me-1">edit</span>Edit</a>
+    {% if document.status == 'draft' %}
+    <a href="{% url 'document_request_approval' document.id %}" class="btn btn-outline-secondary"><span class="material-symbols-outlined me-1">how_to_reg</span>Request Approval</a>
+    {% endif %}
+    <a href="{% url 'document_delete' document.id %}" class="btn btn-outline-danger"><span class="material-symbols-outlined me-1">delete</span>Delete</a>
+    <span class="ms-auto align-self-center">
+        {% if document.status == 'draft' %}<span class="badge bg-secondary">Draft</span>
+        {% elif document.status == 'pending_approval' %}<span class="badge bg-warning text-dark">Pending Approval</span>
+        {% elif document.status == 'approved' %}<span class="badge bg-success">Approved</span>
+        {% elif document.status == 'rejected' %}<span class="badge bg-danger">Rejected</span>
+        {% elif document.status == 'archived' %}<span class="badge bg-secondary">Archived</span>{% endif %}
+    </span>
+</div>
+
+<div class="row g-4">
+    <!-- Details -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">Document Details</div>
             <div class="card-body">
-                <div class="document-actions mb-4">
-                    <div class="row">
-                        <div class="col-sm-6 mb-2 mb-sm-0">
-                            <a href="{% url 'document_download' document.id %}" class="btn btn-primary w-100">
-                                <i class="fas fa-download"></i> Download
-                            </a>
-                        </div>
-                        <div class="col-sm-6">
-                            <div class="dropdown">
-                                <button class="btn btn-secondary dropdown-toggle w-100" type="button" id="actionDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                                    Actions
-                                </button>
-                                <ul class="dropdown-menu w-100" aria-labelledby="actionDropdown">
-                                    <li><a class="dropdown-item" href="{% url 'document_update' document.id %}">Edit Document</a></li>
-                                    {% if document.status == 'draft' %}
-                                        <li><a class="dropdown-item" href="{% url 'document_request_approval' document.id %}">Request Approval</a></li>
-                                    {% endif %}
-                                    <li><a class="dropdown-item" href="{% url 'document_delete' document.id %}">Delete Document</a></li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                {% if document.description %}
-                    <div class="mb-4">
-                        <h6>Description</h6>
-                        <p>{{ document.description }}</p>
-                    </div>
-                {% endif %}
-                
-                {% if document.summary %}
-                    <div class="mb-4">
-                        <h6>Summary</h6>
-                        <p>{{ document.summary }}</p>
-                    </div>
-                {% endif %}
-                
-<!-- This section was duplicated and is being removed -->
-                
+                {% if document.description %}<div class="mb-4"><h6>Description</h6><p>{{ document.description }}</p></div>{% endif %}
+                {% if document.summary %}<div class="mb-4"><h6>Summary</h6><p>{{ document.summary }}</p></div>{% endif %}
+
                 <div class="row">
                     <div class="col-md-6">
                         <h6>Document Information</h6>
-                        <div class="metadata-item">
-                            <strong>Type:</strong> {{ document.get_document_type_display }}
-                        </div>
-                        {% if document.version %}
-                            <div class="metadata-item">
-                                <strong>Version:</strong> {{ document.version }}
-                            </div>
-                        {% endif %}
-                        <div class="metadata-item">
-                            <strong>Created:</strong> {{ document.created_at|date:"F j, Y, g:i a" }}
-                        </div>
-                        <div class="metadata-item">
-                            <strong>Updated:</strong> {{ document.updated_at|date:"F j, Y, g:i a" }}
-                        </div>
-                        <div class="metadata-item">
-                            <strong>Uploader:</strong> {{ document.uploader.name }}
-                        </div>
-                        {% if document.authors %}
-                            <div class="metadata-item">
-                                <strong>Authors:</strong> {{ document.authors|join:", " }}
-                            </div>
-                        {% endif %}
-                        {% if document.publication_date %}
-                            <div class="metadata-item">
-                                <strong>Publication Date:</strong> {{ document.publication_date }}
-                            </div>
-                        {% endif %}
-                        {% if document.publication_venue %}
-                            <div class="metadata-item">
-                                <strong>Publication Venue:</strong> {{ document.get_publication_venue_display }}
-                            </div>
-                        {% endif %}
-                        {% if document.doi %}
-                            <div class="metadata-item">
-                                <strong>DOI:</strong> {{ document.doi }}
-                            </div>
-                        {% endif %}
-                        {% if document.url %}
-                            <div class="metadata-item">
-                                <strong>URL:</strong> <a href="{{ document.url }}" target="_blank">{{ document.url }}</a>
-                            </div>
-                        {% endif %}
+                        <div class="metadata-item"><strong>Type:</strong> {{ document.get_document_type_display }}</div>
+                        {% if document.version %}<div class="metadata-item"><strong>Version:</strong> {{ document.version }}</div>{% endif %}
+                        <div class="metadata-item"><strong>Created:</strong> {{ document.created_at|date:"F j, Y, g:i a" }}</div>
+                        <div class="metadata-item"><strong>Updated:</strong> {{ document.updated_at|date:"F j, Y, g:i a" }}</div>
+                        <div class="metadata-item"><strong>Uploader:</strong> {{ document.uploader.name }}</div>
+                        {% if document.authors %}<div class="metadata-item"><strong>Authors:</strong> {{ document.authors|join:", " }}</div>{% endif %}
+                        {% if document.publication_date %}<div class="metadata-item"><strong>Publication Date:</strong> {{ document.publication_date }}</div>{% endif %}
+                        {% if document.publication_venue %}<div class="metadata-item"><strong>Publication Venue:</strong> {{ document.get_publication_venue_display }}</div>{% endif %}
+                        {% if document.doi %}<div class="metadata-item"><strong>DOI:</strong> {{ document.doi }}</div>{% endif %}
+                        {% if document.url %}<div class="metadata-item"><strong>URL:</strong> <a href="{{ document.url }}" target="_blank">{{ document.url }}</a></div>{% endif %}
                     </div>
-                    
                     <div class="col-md-6">
                         <h6>Project Information</h6>
-                        {% if document.project %}
-                            <div class="metadata-item">
-                                <strong>Project:</strong> <a href="{% url 'project_detail' document.project.id %}">{{ document.project.title }}</a>
-                            </div>
-                        {% else %}
-                            <div class="metadata-item">
-                                <strong>Project:</strong> <em>None</em>
-                            </div>
-                        {% endif %}
-                        
-                        {% if document.task %}
-                            <div class="metadata-item">
-                                <strong>Task:</strong> <a href="{% url 'task_detail' document.task.id %}">{{ document.task.title }}</a>
-                            </div>
-                        {% endif %}
-                        
-                        {% if document.milestone %}
-                            <div class="metadata-item">
-                                <strong>Milestone:</strong> {{ document.milestone.title }}
-                            </div>
-                        {% endif %}
+                        <div class="metadata-item"><strong>Project:</strong>
+                            {% if document.project %}<a href="{% url 'project_detail' document.project.id %}">{{ document.project.title }}</a>{% else %}<em>None</em>{% endif %}
+                        </div>
+                        {% if document.task %}<div class="metadata-item"><strong>Task:</strong> <a href="{% url 'task_detail' document.task.id %}">{{ document.task.title }}</a></div>{% endif %}
+                        {% if document.milestone %}<div class="metadata-item"><strong>Milestone:</strong> {{ document.milestone.title }}</div>{% endif %}
                     </div>
                 </div>
-                
-                {% if document.abstract %}
-                    <div class="mt-4">
-                        <h6>Abstract</h6>
-                        <p>{{ document.abstract }}</p>
-                    </div>
-                {% endif %}
-                
-                {% if document.key_points %}
-                    <div class="mt-4">
-                        <h6>Key Points</h6>
-                        <ul>
-                            {% for point in document.key_points %}
-                                <li>{{ point }}</li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                {% endif %}
-                
-                {% if document.takeaways %}
-                    <div class="mt-4">
-                        <h6>Takeaways</h6>
-                        <ul>
-                            {% for takeaway in document.takeaways %}
-                                <li>{{ takeaway }}</li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                {% endif %}
-                
+
+                {% if document.abstract %}<div class="mt-4"><h6>Abstract</h6><p>{{ document.abstract }}</p></div>{% endif %}
+                {% if document.key_points %}<div class="mt-4"><h6>Key Points</h6><ul>{% for point in document.key_points %}<li>{{ point }}</li>{% endfor %}</ul></div>{% endif %}
+                {% if document.takeaways %}<div class="mt-4"><h6>Takeaways</h6><ul>{% for takeaway in document.takeaways %}<li>{{ takeaway }}</li>{% endfor %}</ul></div>{% endif %}
+
                 {% if document.tags.exists or document.keywords %}
                     <div class="mt-4">
-                        <h6>Tags & Keywords</h6>
-                        
-                        {% if document.tags.exists %}
-                            <div class="mb-2">
-                                {% for tag in document.tags.all %}
-                                    <span class="tag-badge">{{ tag.name }}</span>
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                        
-                        {% if document.keywords %}
-                            <div>
-                                <strong>Keywords:</strong> {{ document.keywords|join:", " }}
-                            </div>
-                        {% endif %}
+                        <h6>Tags &amp; Keywords</h6>
+                        {% if document.tags.exists %}<div class="mb-2">{% for tag in document.tags.all %}<span class="skill-badge">{{ tag.name }}</span>{% endfor %}</div>{% endif %}
+                        {% if document.keywords %}<div><strong>Keywords:</strong> {{ document.keywords|join:", " }}</div>{% endif %}
                     </div>
                 {% endif %}
-                
-                {% if document.is_llm_processed %}
-                    <div class="mt-4 alert alert-info">
-                        <i class="fas fa-robot"></i> This document was processed using AI to extract information and generate insights.
-                    </div>
-                {% endif %}
-                
+
+                {% if document.is_llm_processed %}<div class="mt-4 alert alert-info"><span class="material-symbols-outlined me-1">smart_toy</span>This document was processed using AI to extract information and generate insights.</div>{% endif %}
+
                 {% if approvals %}
-                    <div class="approval-history">
+                    <div class="mt-4">
                         <h6>Approval History</h6>
-                        
                         {% for approval in approvals %}
                             <div class="approval-item approval-item-{{ approval.status }}">
                                 <div class="d-flex justify-content-between">
-                                    <div>
-                                        <strong>{{ approval.get_status_display }}</strong>
-                                        {% if approval.status == 'pending' %}
-                                            <span class="badge bg-warning text-dark">Pending</span>
-                                        {% endif %}
-                                    </div>
-                                    <div>
-                                        {{ approval.requested_at|date:"M j, Y" }}
-                                    </div>
+                                    <div><strong>{{ approval.get_status_display }}</strong></div>
+                                    <div class="text-muted">{{ approval.requested_at|date:"M j, Y" }}</div>
                                 </div>
-                                
                                 <div class="mt-2">
                                     <div><strong>Requested by:</strong> {{ approval.requested_by.name }}</div>
-                                    {% if approval.reviewed_by %}
-                                        <div><strong>Reviewed by:</strong> {{ approval.reviewed_by.name }}</div>
-                                        <div><strong>Reviewed on:</strong> {{ approval.reviewed_at|date:"M j, Y" }}</div>
-                                    {% endif %}
+                                    {% if approval.reviewed_by %}<div><strong>Reviewed by:</strong> {{ approval.reviewed_by.name }} on {{ approval.reviewed_at|date:"M j, Y" }}</div>{% endif %}
                                 </div>
-                                
-                                {% if approval.comments %}
-                                    <div class="mt-2">
-                                        <strong>Comments:</strong> {{ approval.comments }}
-                                    </div>
-                                {% endif %}
-                                
+                                {% if approval.comments %}<div class="mt-2"><strong>Comments:</strong> {{ approval.comments }}</div>{% endif %}
                                 {% if approval.status == 'pending' %}
                                     <div class="mt-3">
                                         <a href="{% url 'document_approval_review' approval.id 'approve' %}" class="btn btn-sm btn-success">Approve</a>
@@ -308,76 +115,48 @@
             </div>
         </div>
     </div>
-    
-    <div class="col-md-4">
-        <div class="document-card card">
-            <div class="card-header">
-                <h3 class="mb-0 card-title">File Preview</h3>
-            </div>
-            
+
+    <!-- Preview + related -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">File Preview</div>
             <div class="card-body">
                 {% with ext=document.file.url|lower %}
                     <div class="file-preview">
                         {% if ext|slice:"-4:" == '.pdf' %}
-                            <object data="{{ document.file.url }}" type="application/pdf" width="100%" height="100%">
-                                <div class="text-center">
-                                    <div class="file-icon">
-                                        <i class="far fa-file-pdf"></i>
-                                    </div>
-                                    <p>PDF preview not available. Please download to view.</p>
-                                </div>
+                            <object data="{{ document.file.url }}" type="application/pdf">
+                                <div class="text-center"><div class="file-icon"><i class="far fa-file-pdf"></i></div><p>PDF preview not available. Please download to view.</p></div>
                             </object>
                         {% elif ext|slice:"-4:" == '.jpg' or ext|slice:"-5:" == '.jpeg' or ext|slice:"-4:" == '.png' or ext|slice:"-4:" == '.gif' %}
-                            <img src="{{ document.file.url }}" class="img-fluid" alt="Image preview">
+                            <img src="{{ document.file.url }}" alt="Image preview">
                         {% else %}
                             <div class="text-center">
                                 <div class="file-icon">
-                                    {% if ext|slice:"-5:" == '.docx' or ext|slice:"-4:" == '.doc' %}
-                                        <i class="far fa-file-word"></i>
-                                    {% elif ext|slice:"-5:" == '.xlsx' or ext|slice:"-4:" == '.xls' %}
-                                        <i class="far fa-file-excel"></i>
-                                    {% elif ext|slice:"-5:" == '.pptx' or ext|slice:"-4:" == '.ppt' %}
-                                        <i class="far fa-file-powerpoint"></i>
-                                    {% elif ext|slice:"-4:" == '.txt' %}
-                                        <i class="far fa-file-alt"></i>
-                                    {% else %}
-                                        <i class="far fa-file"></i>
-                                    {% endif %}
+                                    {% if ext|slice:"-5:" == '.docx' or ext|slice:"-4:" == '.doc' %}<i class="far fa-file-word"></i>
+                                    {% elif ext|slice:"-5:" == '.xlsx' or ext|slice:"-4:" == '.xls' %}<i class="far fa-file-excel"></i>
+                                    {% elif ext|slice:"-5:" == '.pptx' or ext|slice:"-4:" == '.ppt' %}<i class="far fa-file-powerpoint"></i>
+                                    {% elif ext|slice:"-4:" == '.txt' %}<i class="far fa-file-alt"></i>
+                                    {% else %}<i class="far fa-file"></i>{% endif %}
                                 </div>
                                 <p>Preview not available for this file type. Please download to view.</p>
                             </div>
                         {% endif %}
                     </div>
                 {% endwith %}
-                
-                <div class="text-center">
-                    <a href="{% url 'document_download' document.id %}" class="btn btn-primary">
-                        <i class="fas fa-download"></i> Download File
-                    </a>
-                </div>
             </div>
         </div>
-        
+
         {% if related_documents %}
-            <div class="document-card card">
-                <div class="card-header">
-                    <h3 class="mb-0 card-title">Related Documents</h3>
-                </div>
-                
-                <div class="card-body p-0">
-                    <ul class="list-group list-group-flush">
-                        {% for rel_doc in related_documents %}
-                            <li class="list-group-item">
-                                <a href="{% url 'document_detail' rel_doc.id %}" class="text-decoration-none">
-                                    {{ rel_doc.title }}
-                                </a>
-                                <div class="text-muted small">
-                                    {{ rel_doc.get_document_type_display }} • {{ rel_doc.created_at|date:"M j, Y" }}
-                                </div>
-                            </li>
-                        {% endfor %}
-                    </ul>
-                </div>
+            <div class="card">
+                <div class="card-header">Related Documents</div>
+                <ul class="list-group list-group-flush">
+                    {% for rel_doc in related_documents %}
+                        <li class="list-group-item">
+                            <a href="{% url 'document_detail' rel_doc.id %}">{{ rel_doc.title }}</a>
+                            <div class="text-muted small">{{ rel_doc.get_document_type_display }} • {{ rel_doc.created_at|date:"M j, Y" }}</div>
+                        </li>
+                    {% endfor %}
+                </ul>
             </div>
         {% endif %}
     </div>

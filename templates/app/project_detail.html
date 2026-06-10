@@ -5,375 +5,177 @@
 {% block page_title %}Project: {{ project.title }}{% endblock %}
 
 {% block content %}
-<div class="row">
-    <div class="col-md-8">
+<div class="page-actions">
+    <a href="{% url 'project_update' project.id %}" class="btn btn-primary"><span class="material-symbols-outlined me-1">edit</span>Edit</a>
+    <a href="{% url 'project_gantt' project.id %}" class="btn btn-outline-primary"><span class="material-symbols-outlined me-1">timeline</span>Gantt Chart</a>
+    <a href="{% url 'compute_all_matches' %}" class="btn btn-outline-secondary"><span class="material-symbols-outlined me-1">join_inner</span>Recompute Matches</a>
+    <a href="{% url 'document_create_for_project' project_id=project.id %}" class="btn btn-outline-secondary"><span class="material-symbols-outlined me-1">note_add</span>Upload Document</a>
+</div>
+
 <!-- Project Overview -->
-        <div class="card">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
-                    <h3 class="card-title">Project Overview</h3>
-                    <div>
-                        <a href="{% url 'project_update' project.id %}" class="btn btn-primary">Edit</a>
-                        <a href="{% url 'project_gantt' project.id %}" class="btn btn-primary">Gantt Chart</a>
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <strong>Description:</strong>
-                    <p class="mt-2">{{ project.description|linebreaks }}</p>
-                </div>
-                <div>
-                    <strong>Required Skills:</strong>
-                    <div class="mt-2">
-                        {% if project.required_skills %}
-                            {% for skill in project.required_skills %}
-                                <span class="skill-badge">{{ skill }}</span>
-                            {% endfor %}
-                        {% else %}
-                            <em>No specific skills required</em>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-            <div class="card-footer text-muted">
-                <div class="d-flex justify-content-between">
-                    <span>Created: {{ project.created_at|date:"F j, Y" }}</span>
-                    <span>Last Updated: {{ project.updated_at|date:"F j, Y" }}</span>
-                </div>
-            </div>
+<div class="card">
+    <div class="card-header">Project Overview</div>
+    <div class="card-body">
+        <div class="mb-3">
+            <strong>Description:</strong>
+            <div class="mt-2">{{ project.description|linebreaks }}</div>
         </div>
-
-        <!-- Project Milestones & Deliverables -->
-        <div class="card mb-4">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="card-title">Milestones & Deliverables</h3>
-                    <div>
-                        <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-sm btn-primary me-1">Milestone</a>
-                        <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-sm btn-primary">Deliverable</a>
-                    </div>
-                </div>
-                {% if milestones or deliverables %}
-                    <div class="list-group">
-                        {% for milestone in milestones|slice:":2" %}
-                            <a href="{% url 'milestone_detail' milestone.id %}" class="list-group-item list-group-item-action flex-column align-items-start text-decoration-none text-dark">
-                                <div class="d-flex w-100 justify-content-between">
-                                    <h6 class="mb-1">
-                                        <span class="badge bg-danger">Milestone</span>
-                                        {{ milestone.title }}
-                                    </h6>
-                                    <div>
-                                        <small class="text-muted me-2">{{ milestone.date|date:"M j, Y" }}</small>
-                                        <a href="{% url 'milestone_delete' milestone.id %}" class="btn btn-sm btn-outline-danger" onclick="event.preventDefault(); event.stopPropagation(); window.location.href='{% url 'milestone_delete' milestone.id %}';">
-                                            &#x1F5D1;
-                                        </a>
-                                    </div>
-                                </div>
-                                {% if milestone.completed %}
-                                    <small class="text-success">✓ Completed</small>
-                                {% elif milestone.is_overdue %}
-                                    <small class="text-danger">⚠️ Overdue</small>
-                                {% else %}
-                                    <small class="text-muted">Pending</small> 
-                                {% endif %}
-                            </a>
-                        {% endfor %}
-                        
-                        {% for deliverable in deliverables|slice:":2" %}
-                            <a href="{% url 'deliverable_detail' deliverable.id %}" class="list-group-item list-group-item-action flex-column align-items-start text-decoration-none text-dark">
-                                <div class="d-flex w-100 justify-content-between">
-                                    <h6 class="mb-1">
-                                        <span class="badge bg-success">Deliverable</span>
-                                        {{ deliverable.title }}
-                                    </h6>
-                                    <div>
-                                        <small class="text-muted me-2">Due: {{ deliverable.due_date|date:"M j, Y" }}</small>
-                                        <a href="{% url 'deliverable_delete' deliverable.id %}" class="btn btn-sm btn-outline-danger" onclick="event.preventDefault(); event.stopPropagation(); window.location.href='{% url 'deliverable_delete' deliverable.id %}';">
-                                            &#x1F5D1;
-                                        </a>
-                                    </div>
-                                </div>
-                                {% if deliverable.delivered %}
-                                    <small class="text-success">✓ Delivered</small>
-                                {% elif deliverable.is_overdue %}
-                                    <small class="text-danger">⚠️ Overdue</small>
-                                {% else %}
-                                    <small class="text-muted">Pending</small>
-                                {% endif %}
-                            </a>
-                        {% endfor %}
-                    </div>
-                    
-                    {% if milestones.count > 2 or deliverables.count > 2 %}
-                        <div class="text-center mt-2">
-                            <a href="{% url 'project_gantt' project.id %}" class="btn btn-sm btn-outline-primary">View All</a>
-                        </div>
-                    {% endif %}
-                {% else %}
-                    <p class="text-center">No milestones or deliverables defined yet.</p>
-                    <div class="text-center">
-                        <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-primary me-2">Add Milestone</a>
-                        <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-primary">Add Deliverable</a>
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-
-        <!-- Project Tasks -->
-        <div class="card mb-4">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="card-title">Tasks</h3>
-                    <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-sm btn-primary">Add Task</a>
-                </div>
-                {% if tasks %}
-                    <div class="list-group">
-                        {% for task in tasks|slice:":3" %}
-                            <div class="list-group-item list-group-item-action flex-column align-items-start">
-                                <div class="d-flex w-100 justify-content-between">
-                                    <a href="{% url 'task_detail' task.id %}" class="text-decoration-none text-dark flex-grow-1">
-                                        <h6 class="mb-1">{{ task.title }}</h6>
-                                    </a>
-                                    <div class="ms-2">
-                                        <small class="text-muted">
-                                            {% if task.status == 'not_started' %}
-                                                <span class="badge bg-secondary">Not Started</span>
-                                            {% elif task.status == 'in_progress' %}
-                                                <span class="badge bg-primary">In Progress</span>
-                                            {% elif task.status == 'completed' %}
-                                                <span class="badge bg-success">Completed</span>
-                                            {% elif task.status == 'blocked' %}
-                                                <span class="badge bg-danger">Blocked</span>
-                                            {% endif %}
-                                        </small>
-                                        <a href="{% url 'task_delete' task.id %}" class="btn btn-sm btn-outline-danger ms-2">
-                                            &#x1F5D1;
-                                        </a>
-                                    </div>
-                                </div>
-                                <a href="{% url 'task_detail' task.id %}" class="text-decoration-none text-dark">
-                                    <p class="mb-1 small">{{ task.start_date|date:"M j" }} - {{ task.end_date|date:"M j, Y" }}</p>
-                                    {% if task.assigned_to %}
-                                        <small>Assigned to: {{ task.assigned_to.name }}</small>
-                                    {% endif %}
-                                    {% if task.required_skills %}
-                                        <div class="mt-1">
-                                            {% for skill in task.required_skills|slice:":2" %}
-                                                <span class="skill-badge small">{{ skill }}</span>
-                                            {% endfor %}
-                                            {% if task.required_skills|length > 2 %}
-                                                <small class="text-muted">+{{ task.required_skills|length|add:"-2" }} more</small>
-                                            {% endif %}
-                                        </div>
-                                    {% endif %}
-                                </a>
-                            </div>
-                        {% endfor %}
-                    </div>
-                    {% if tasks.count > 3 %}
-                        <div class="text-center mt-2">
-                            <a href="{% url 'project_gantt' project.id %}#tasks" class="btn btn-sm btn-outline-primary">View All Tasks</a>
-                        </div>
-                    {% endif %}
-                {% else %}
-                    <p class="text-center">No tasks defined yet.</p>
-                    <p class="text-center">
-                        <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-primary">Add First Task</a>
-                    </p>
-                {% endif %}
-            </div>
-        </div>
-        
-        <!-- Project Documents -->
-        <div class="card mb-4">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="card-title">Project Documents</h3>
-                    <a href="{% url 'document_create_for_project' project_id=project.id %}" class="btn btn-sm btn-primary">
-                        Upload Document
-                    </a>
-                </div>
-                {% if project.documents.exists %}
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>Title</th>
-                                    <th>Type</th>
-                                    <th>Status</th>
-                                    <th>Uploaded</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for document in project.documents.all|slice:":5" %}
-                                    <tr>
-                                        <td>
-                                            <a href="{% url 'document_detail' document.id %}">
-                                                {{ document.title }}
-                                            </a>
-                                        </td>
-                                        <td>{{ document.get_document_type_display }}</td>
-                                        <td>
-                                            {% if document.status == 'draft' %}
-                                                <span class="badge bg-secondary">Draft</span>
-                                            {% elif document.status == 'pending_approval' %}
-                                                <span class="badge bg-warning text-dark">Pending</span>
-                                            {% elif document.status == 'approved' %}
-                                                <span class="badge bg-success">Approved</span>
-                                            {% elif document.status == 'rejected' %}
-                                                <span class="badge bg-danger">Rejected</span>
-                                            {% elif document.status == 'archived' %}
-                                                <span class="badge bg-secondary">Archived</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>{{ document.created_at|date:"M j, Y" }}</td>
-                                        <td>
-                                            <div class="btn-group btn-group-sm">
-                                                <a href="{% url 'document_detail' document.id %}" class="btn btn-outline-primary">View</a>
-                                                <a href="{% url 'document_download' document.id %}" class="btn btn-outline-secondary">Download</a>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    
-                    {% if project.documents.count > 5 %}
-                        <div class="text-center mt-3">
-                            <a href="{% url 'document_list' %}?project={{ project.id }}" class="btn btn-sm btn-outline-primary">
-                                View All Documents ({{ project.documents.count }})
-                            </a>
-                        </div>
-                    {% endif %}
-                {% else %}
-                    <p class="text-center">No documents uploaded for this project yet.</p>
-                    <p class="text-center">
-                        <a href="{% url 'document_create_for_project' project_id=project.id %}" class="btn btn-primary">
-                            Upload First Document
-                        </a>
-                    </p>
-                {% endif %}
-            </div>
-        </div>
-
-        <!-- Personnel Matches -->
-        <div class="card mb-4">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="card-title">Top Personnel Matches</h3>
-                </div>
-                {% if matches %}
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Matching Skills</th>
-                                    <th>Match Score</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for match in matches %}
-                                    <tr>
-                                        <td>
-                                            <a href="{% url 'person_detail' match.person.id %}">
-                                                {{ match.person.name }}
-                                            </a>
-                                        </td>
-                                        <td>
-                                            {% for skill in match.person.skills %}
-                                                {% if skill in project.required_skills %}
-                                                    <span class="skill-badge">{{ skill }}</span>
-                                                {% endif %}
-                                            {% endfor %}
-                                        </td>
-                                        <td>
-                                            <span class="match-score
-                                                {% if match.score >= 0.7 %}match-score-high
-                                                {% elif match.score >= 0.4 %}match-score-medium
-                                                {% else %}match-score-low{% endif %}">
-                                                {{ match.score|floatformat:2 }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <a href="{% url 'person_detail' match.person.id %}" class="btn btn-sm btn-outline-primary">
-                                                View Profile
-                                            </a>
-                                        </td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <p class="text-center">No personnel matches found for this project.</p>
-                    <p class="text-center">
-                        Try <a href="{% url 'project_update' project.id %}">updating the required skills</a> 
-                        or <a href="{% url 'upload_resume' %}">uploading more resumes</a>.
-                    </p>
-                {% endif %}
+        <div>
+            <strong>Required Skills:</strong>
+            <div class="mt-2">
+                {% for skill in project.required_skills %}<span class="skill-badge">{{ skill }}</span>{% empty %}<em class="text-muted">No specific skills required</em>{% endfor %}
             </div>
         </div>
     </div>
-    
-    <div class="col-md-4">
-        <!-- Project Actions -->
-        <div class="card mb-4">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="card-title">Actions</h3>
-                </div>
-                <div class="d-grid gap-2">
-                    <a href="{% url 'project_update' project.id %}" class="btn btn-primary">
-                        Edit Project
+    <div class="card-footer text-muted d-flex justify-content-between">
+        <span>Created: {{ project.created_at|date:"F j, Y" }}</span>
+        <span>Last Updated: {{ project.updated_at|date:"F j, Y" }}</span>
+    </div>
+</div>
+
+<!-- Milestones & Deliverables -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Milestones &amp; Deliverables</span>
+        <span>
+            <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-sm btn-primary me-1">Add Milestone</a>
+            <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-sm btn-primary">Add Deliverable</a>
+        </span>
+    </div>
+    <div class="card-body">
+        {% if milestones or deliverables %}
+            <div class="list-group">
+                {% for milestone in milestones|slice:":2" %}
+                    <a href="{% url 'milestone_detail' milestone.id %}" class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <span><span class="badge bg-danger me-1">Milestone</span>{{ milestone.title }}</span>
+                            <small class="text-muted">{{ milestone.date|date:"M j, Y" }}</small>
+                        </div>
+                        {% if milestone.completed %}<small class="text-success">✓ Completed</small>
+                        {% elif milestone.is_overdue %}<small class="text-danger">⚠️ Overdue</small>
+                        {% else %}<small class="text-muted">Pending</small>{% endif %}
                     </a>
-                    <a href="{% url 'compute_all_matches' %}" class="btn btn-outline-primary">
-                        Recompute All Matches
+                {% endfor %}
+                {% for deliverable in deliverables|slice:":2" %}
+                    <a href="{% url 'deliverable_detail' deliverable.id %}" class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <span><span class="badge bg-success me-1">Deliverable</span>{{ deliverable.title }}</span>
+                            <small class="text-muted">Due: {{ deliverable.due_date|date:"M j, Y" }}</small>
+                        </div>
+                        {% if deliverable.delivered %}<small class="text-success">✓ Delivered</small>
+                        {% elif deliverable.is_overdue %}<small class="text-danger">⚠️ Overdue</small>
+                        {% else %}<small class="text-muted">Pending</small>{% endif %}
                     </a>
-                    <a href="{% url 'document_create_for_project' project_id=project.id %}" class="btn btn-outline-primary">
-                        Upload Document
-                    </a>
-                    <a href="{% url 'project_list' %}" class="btn btn-outline-secondary">
-                        Back to Projects List
-                    </a>
-                </div>
+                {% endfor %}
             </div>
-        </div>
-        
-        <!-- Matching Info -->
-        <div class="card">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="card-title">Matching Information</h3>
-                </div>
-                <p>
-                    Personnel are matched based on skill overlap with project requirements.
-                </p>
-                <div class="mb-3">
-                    <strong>Match Score Legend:</strong>
-                    <ul class="list-unstyled mt-2">
-                        <li>
-                            <span class="match-score match-score-high">0.70 - 1.00</span>: 
-                            Strong match (70%+ of required skills)
-                        </li>
-                        <li>
-                            <span class="match-score match-score-medium">0.40 - 0.69</span>: 
-                            Moderate match (40-69% of required skills)
-                        </li>
-                        <li>
-                            <span class="match-score match-score-low">0.00 - 0.39</span>: 
-                            Weak match (0-39% of required skills)
-                        </li>
-                    </ul>
-                </div>
-                <div class="alert alert-info">
-                    <strong>Tip:</strong> For better matching results, ensure project required skills 
-                    are accurately defined and personnel profiles are up-to-date.
-                </div>
+            {% if milestones.count > 2 or deliverables.count > 2 %}
+                <div class="text-center mt-2"><a href="{% url 'project_gantt' project.id %}" class="btn btn-sm btn-outline-primary">View All</a></div>
+            {% endif %}
+        {% else %}
+            <p class="text-muted mb-0">No milestones or deliverables defined yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Tasks -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Tasks</span>
+        <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-sm btn-primary">Add Task</a>
+    </div>
+    <div class="card-body">
+        {% if tasks %}
+            <div class="list-group">
+                {% for task in tasks|slice:":5" %}
+                    <a href="{% url 'task_detail' task.id %}" class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <span class="fw-semibold">{{ task.title }}</span>
+                            {% if task.status == 'not_started' %}<span class="badge bg-secondary">Not Started</span>
+                            {% elif task.status == 'in_progress' %}<span class="badge bg-primary">In Progress</span>
+                            {% elif task.status == 'completed' %}<span class="badge bg-success">Completed</span>
+                            {% elif task.status == 'blocked' %}<span class="badge bg-danger">Blocked</span>{% endif %}
+                        </div>
+                        <small class="text-muted">{{ task.start_date|date:"M j" }} – {{ task.end_date|date:"M j, Y" }}</small>
+                        {% if task.assigned_to %}<small class="text-muted"> · {{ task.assigned_to.name }}</small>{% endif %}
+                    </a>
+                {% endfor %}
             </div>
-        </div>
+            {% if tasks.count > 5 %}
+                <div class="text-center mt-2"><a href="{% url 'project_gantt' project.id %}#tasks" class="btn btn-sm btn-outline-primary">View All Tasks</a></div>
+            {% endif %}
+        {% else %}
+            <p class="text-muted mb-0">No tasks defined yet. <a href="{% url 'task_create' project_id=project.id %}">Add the first task</a>.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Documents -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Project Documents</span>
+        <a href="{% url 'document_create_for_project' project_id=project.id %}" class="btn btn-sm btn-primary">Upload Document</a>
+    </div>
+    <div class="card-body">
+        {% if project.documents.exists %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Uploaded</th><th></th></tr></thead>
+                    <tbody>
+                        {% for document in project.documents.all|slice:":5" %}
+                            <tr>
+                                <td><a href="{% url 'document_detail' document.id %}">{{ document.title }}</a></td>
+                                <td>{{ document.get_document_type_display }}</td>
+                                <td>
+                                    {% if document.status == 'draft' %}<span class="badge bg-secondary">Draft</span>
+                                    {% elif document.status == 'pending_approval' %}<span class="badge bg-warning text-dark">Pending</span>
+                                    {% elif document.status == 'approved' %}<span class="badge bg-success">Approved</span>
+                                    {% elif document.status == 'rejected' %}<span class="badge bg-danger">Rejected</span>
+                                    {% elif document.status == 'archived' %}<span class="badge bg-secondary">Archived</span>{% endif %}
+                                </td>
+                                <td>{{ document.created_at|date:"M j, Y" }}</td>
+                                <td class="text-end">
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="{% url 'document_detail' document.id %}" class="btn btn-outline-primary">View</a>
+                                        <a href="{% url 'document_download' document.id %}" class="btn btn-outline-secondary">Download</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if project.documents.count > 5 %}
+                <div class="text-center mt-2"><a href="{% url 'document_list' %}?project={{ project.id }}" class="btn btn-sm btn-outline-primary">View All Documents ({{ project.documents.count }})</a></div>
+            {% endif %}
+        {% else %}
+            <p class="text-muted mb-0">No documents uploaded for this project yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Personnel Matches -->
+<div class="card mb-4">
+    <div class="card-header">Top Personnel Matches</div>
+    <div class="card-body">
+        {% if matches %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead><tr><th>Name</th><th>Matching Skills</th><th>Score</th><th></th></tr></thead>
+                    <tbody>
+                        {% for match in matches %}
+                            <tr>
+                                <td><a href="{% url 'person_detail' match.person.id %}">{{ match.person.name }}</a></td>
+                                <td>{% for skill in match.person.skills %}{% if skill in project.required_skills %}<span class="skill-badge">{{ skill }}</span>{% endif %}{% endfor %}</td>
+                                <td><span class="match-score {% if match.score >= 0.7 %}match-score-high{% elif match.score >= 0.4 %}match-score-medium{% else %}match-score-low{% endif %}">{{ match.score|floatformat:2 }}</span></td>
+                                <td class="text-end"><a href="{% url 'person_detail' match.person.id %}" class="btn btn-sm btn-outline-primary">View Profile</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="text-muted mb-0">No personnel matches found. Try <a href="{% url 'project_update' project.id %}">updating the required skills</a> or <a href="{% url 'upload_resume' %}">uploading more resumes</a>.</p>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

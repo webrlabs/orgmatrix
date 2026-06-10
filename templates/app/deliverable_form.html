@@ -7,7 +7,7 @@
 
 {% block content %}
 <div class="row">
-    <div class="col-md-8">
+    <div class="col-lg-8">
         <div class="card">
             <div class="card-body">
                 <div class="card-title">
@@ -103,44 +103,6 @@
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-body">
-                <div class="card-title">
-                    <h3>Deliverable Information</h3>
-                </div>
-                <p>
-                    {% if form.instance.pk %}
-                        Update deliverable details to track project outputs.
-                    {% else %}
-                        Create a new deliverable to document project outcomes.
-                    {% endif %}
-                </p>
-                <ul>
-                    <li><strong>Title:</strong> Clear, descriptive deliverable name</li>
-                    <li><strong>Description:</strong> Details of what will be produced</li>
-                    <li><strong>Due Date:</strong> When the deliverable must be completed</li>
-                    <li><strong>Delivered:</strong> Whether the deliverable has been completed</li>
-                </ul>
-                <div class="alert alert-info">
-                    <strong>Tip:</strong> Deliverables are the tangible outputs your project produces.
-                </div>
-                
-                {% if project %}
-                <div class="alert alert-secondary">
-                    <strong>Project:</strong> {{ project.title }}
-                    {% if project.start_date or project.end_date %}
-                    <div class="mt-2">
-                        {% if project.start_date %}<div>Starts: {{ project.start_date|date:"F j, Y" }}</div>{% endif %}
-                        {% if project.end_date %}<div>Ends: {{ project.end_date|date:"F j, Y" }}</div>{% endif %}
-                    </div>
-                    {% endif %}
-                </div>
-                {% endif %}
             </div>
         </div>
     </div>

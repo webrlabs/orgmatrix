@@ -1,12 +1,12 @@
 import logging
 from django.views.generic import ListView, DetailView, View
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.shortcuts import redirect, get_object_or_404
+from django.shortcuts import redirect, render, get_object_or_404
 from django.contrib import messages
 from django.db import transaction
 from django.utils import timezone
 
-from ..models import DocumentWorkflow, Person
+from ..models import DocumentWorkflow, Document, Person
 from ..enhanced_workflow_models import EnhancedWorkflowExecution, AIActionResult
 from ..workflow_engine import WorkflowExecutionEngine
 
@@ -100,7 +100,25 @@ class WorkflowExecutionDetailView(LoginRequiredMixin, DetailView):
 
         context['visualization'] = self._get_visualization_data()
 
+        # Surface the step (if any) that is currently paused waiting for a
+        # document upload, so the template can offer a resume/upload action.
+        context['waiting_upload_step'] = self._get_waiting_upload_step(context['step_logs'])
+
         return context
+
+    @staticmethod
+    def _get_waiting_upload_step(step_logs):
+        """
+        Return the StepExecutionLog that is paused waiting for a document
+        upload, or None. A document_upload step is left in the 'running' state
+        by the engine with output_result['status'] == 'waiting_for_upload'.
+        """
+        for log in step_logs:
+            if (log.step.step_type == 'document_upload'
+                    and log.status == 'running'
+                    and (log.output_result or {}).get('status') == 'waiting_for_upload'):
+                return log
+        return None
 
     def _get_visualization_data(self):
         """
@@ -199,4 +217,118 @@ class WorkflowExecutionRetryView(LoginRequiredMixin, View):
             engine._execute_next_step()
 
         messages.success(request, "Workflow execution restarted successfully")
+        return redirect('workflow_execution_detail', pk=execution.id)
+
+
+class WorkflowExecutionUploadResumeView(LoginRequiredMixin, View):
+    """
+    Resume a workflow execution that is paused on a document_upload step.
+
+    The engine's _execute_document_upload_step pauses a run (status 'running'
+    with output_result['status'] == 'waiting_for_upload') and waits for the
+    assigned user to upload a document. This view provides the missing UI: it
+    accepts a file, creates a Document, and calls
+    WorkflowExecutionEngine.handle_document_upload to advance the run.
+    """
+    template_name = 'app/workflow_upload_resume.html'
+
+    def _load(self, request, execution_id):
+        """Load the execution, build an engine, and locate the waiting step.
+
+        Returns a tuple (execution, engine, step_log) or None if there is no
+        step currently waiting for an upload.
+        """
+        execution = get_object_or_404(EnhancedWorkflowExecution, pk=execution_id)
+
+        engine = WorkflowExecutionEngine(
+            workflow_instance_id=execution.workflow_instance.id
+        )
+        engine.execution = execution
+
+        step_log = engine.get_waiting_upload_step_log()
+        return execution, engine, step_log
+
+    def _can_upload(self, request, execution, step_log):
+        """A user may upload if they are staff, the run initiator, or the
+        assignee configured on the waiting step."""
+        if request.user.is_staff:
+            return True
+        person = Person.objects.filter(user=request.user).first()
+        if not person:
+            return False
+        if person == execution.workflow_instance.initiated_by:
+            return True
+        assignee = getattr(step_log.step, 'assignee', None)
+        return assignee is not None and assignee == person
+
+    def get(self, request, execution_id):
+        execution, engine, step_log = self._load(request, execution_id)
+
+        if step_log is None:
+            messages.error(request, "This workflow is not waiting for a document upload.")
+            return redirect('workflow_execution_detail', pk=execution.id)
+
+        if not self._can_upload(request, execution, step_log):
+            messages.error(request, "You don't have permission to upload for this step.")
+            return redirect('workflow_execution_detail', pk=execution.id)
+
+        return render(request, self.template_name, {
+            'execution': execution,
+            'step_log': step_log,
+            'step': step_log.step,
+            'allowed_file_types': (step_log.output_result or {}).get('allowed_file_types', []),
+            'document': execution.workflow_instance.document,
+        })
+
+    def post(self, request, execution_id):
+        execution, engine, step_log = self._load(request, execution_id)
+
+        if step_log is None:
+            messages.error(request, "This workflow is not waiting for a document upload.")
+            return redirect('workflow_execution_detail', pk=execution.id)
+
+        if not self._can_upload(request, execution, step_log):
+            messages.error(request, "You don't have permission to upload for this step.")
+            return redirect('workflow_execution_detail', pk=execution.id)
+
+        uploaded_file = request.FILES.get('file')
+        if not uploaded_file:
+            messages.error(request, "Please choose a file to upload.")
+            return render(request, self.template_name, {
+                'execution': execution,
+                'step_log': step_log,
+                'step': step_log.step,
+                'allowed_file_types': (step_log.output_result or {}).get('allowed_file_types', []),
+                'document': execution.workflow_instance.document,
+            })
+
+        instance = execution.workflow_instance
+        # Attribute the new document to the uploading person, falling back to
+        # the run initiator (uploader is a required FK on Document).
+        uploader = Person.objects.filter(user=request.user).first() or instance.initiated_by
+
+        title = (request.POST.get('title') or '').strip() or uploaded_file.name
+
+        try:
+            with transaction.atomic():
+                document = Document.objects.create(
+                    title=title,
+                    description=(request.POST.get('description') or '').strip(),
+                    file=uploaded_file,
+                    status='draft',
+                    uploader=uploader,
+                    project=instance.document.project,
+                )
+
+                # Advance the workflow via the engine.
+                engine.handle_document_upload(document_id=document.id)
+        except Exception as exc:  # pragma: no cover - surfaced to the user
+            logger.error(
+                f"Failed to resume execution {execution.id} after upload: {exc}",
+                exc_info=True,
+            )
+            messages.error(request, f"Could not resume the workflow: {exc}")
+            return redirect('workflow_execution_detail', pk=execution.id)
+
+        messages.success(request, "Document uploaded and workflow resumed.")
         return redirect('workflow_execution_detail', pk=execution.id)

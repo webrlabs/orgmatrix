@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block title %}Upload Document - {{ step.name }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="mb-4">
+        <h1 class="mb-2">Upload Document</h1>
+        <h5 class="text-muted">
+            {{ execution.workflow_instance.workflow.name }} &mdash; Step: {{ step.name }}
+        </h5>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Document Upload</h5>
+                </div>
+                <div class="card-body">
+                    {% if step.description %}
+                    <p class="text-muted">{{ step.description }}</p>
+                    {% endif %}
+
+                    <form method="post"
+                          action="{% url 'workflow_execution_upload_resume' execution_id=execution.id %}"
+                          enctype="multipart/form-data">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label for="id_title" class="form-label">Title</label>
+                            <input type="text" class="form-control" id="id_title" name="title"
+                                   placeholder="Defaults to the uploaded file name if left blank">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="id_description" class="form-label">Description</label>
+                            <textarea class="form-control" id="id_description" name="description"
+                                      rows="2"></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="id_file" class="form-label">File <span class="text-danger">*</span></label>
+                            <input type="file" class="form-control" id="id_file" name="file"
+                                   {% if allowed_file_types %}accept="{{ allowed_file_types|join:',' }}"{% endif %}
+                                   required>
+                            {% if allowed_file_types %}
+                            <div class="form-text text-muted">
+                                Allowed file types: {{ allowed_file_types|join:", " }}
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">Upload &amp; Resume Workflow</button>
+                            <a href="{% url 'workflow_execution_detail' pk=execution.id %}"
+                               class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="card-title">Workflow Context</h6>
+                    <p class="mb-1"><strong>Document:</strong> {{ document.title }}</p>
+                    <p class="mb-1"><strong>Started by:</strong>
+                        {{ execution.workflow_instance.initiated_by.name }}</p>
+                    <p class="mb-0"><strong>Step order:</strong> {{ step.step_order }}</p>
+                    <hr>
+                    <p class="text-muted mb-0">
+                        Uploading a document here completes this step and resumes
+                        the workflow execution automatically.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

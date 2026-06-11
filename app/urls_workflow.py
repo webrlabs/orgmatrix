@@ -27,7 +27,8 @@ from .views.ai_workflow import (
 )
 from .views.workflow_execution import (
     WorkflowExecutionListView, WorkflowExecutionDetailView,
-    WorkflowExecutionCancelView, WorkflowExecutionRetryView
+    WorkflowExecutionCancelView, WorkflowExecutionRetryView,
+    WorkflowExecutionUploadResumeView
 )
 from .views.workflow_analytics import (
     EnhancedWorkflowAnalyticsView, enhanced_analytics_entry
@@ -80,4 +81,5 @@ urlpatterns = [
     path('workflow-execution/<uuid:pk>/', WorkflowExecutionDetailView.as_view(), name='workflow_execution_detail'),
     path('workflow-execution/<uuid:execution_id>/cancel/', WorkflowExecutionCancelView.as_view(), name='cancel_workflow_execution'),
     path('workflow-execution/<uuid:execution_id>/retry/', WorkflowExecutionRetryView.as_view(), name='retry_workflow_execution'),
+    path('workflow-execution/<uuid:execution_id>/upload/', WorkflowExecutionUploadResumeView.as_view(), name='workflow_execution_upload_resume'),
 ]

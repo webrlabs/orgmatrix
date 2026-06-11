@@ -26,7 +26,7 @@ class PersonForm(forms.ModelForm):
 
     class Meta:
         model = Person
-        fields = ['name', 'email', 'position', 'supervisor', 'education', 'experience', 'resume_file']
+        fields = ['name', 'email', 'position', 'supervisor', 'capacity_hours_per_week', 'education', 'experience', 'resume_file']
         widgets = {
             'experience': forms.Textarea(attrs={'rows': 5}),
             'education': forms.Textarea(attrs={'rows': 5}),

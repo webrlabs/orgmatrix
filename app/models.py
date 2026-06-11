@@ -14,13 +14,26 @@ class Person(models.Model):
     _skills = models.TextField(db_column='skills', blank=True, default='[]')  # Stored as JSON
     education = models.TextField(blank=True)
     experience = models.TextField(blank=True)
+    capacity_hours_per_week = models.PositiveIntegerField(default=40, help_text="Maximum hours this person can work per week")
     resume_file = models.FileField(upload_to='resumes/', null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return self.name
-    
+
+    @property
+    def allocated_hours(self):
+        """Total hours allocated to this person across all their task assignments"""
+        return self.task_assignments.aggregate(
+            total=models.Sum('hours_allocated')
+        )['total'] or 0
+
+    @property
+    def is_over_allocated(self):
+        """Whether this person's allocated hours exceed their weekly capacity"""
+        return self.allocated_hours > self.capacity_hours_per_week
+
     @property
     def skills(self):
         """Get the skills as a list"""

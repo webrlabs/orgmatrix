@@ -238,11 +238,43 @@
         <div class="d-flex justify-content-between align-items-center">
             <div>
                 <span>Position: {{ person.position|default:"Not specified" }}</span>
+                {% if is_over_allocated %}
+                <span class="badge bg-danger ms-2"><span class="material-symbols-outlined align-middle me-1" style="font-size: 1rem;">warning</span>Over-allocated</span>
+                {% endif %}
             </div>
             <div>
                 <a href="{% url 'person_detail' person.id %}" class="btn btn-secondary">View Profile</a>
                 <a href="{% url 'log_work_hours' person.id %}" class="btn btn-primary">Log Work Hours</a>
                 <a href="{% url 'approval_task_list' %}" class="btn btn-info">My Approval Tasks</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Weekly Capacity vs Allocation -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card {% if is_over_allocated %}border-danger{% endif %}">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="card-title mb-0">Weekly Capacity</h5>
+                    {% if is_over_allocated %}
+                        <span class="badge bg-danger"><span class="material-symbols-outlined align-middle me-1" style="font-size: 1rem;">warning</span>Over-allocated</span>
+                    {% else %}
+                        <span class="badge bg-success">Within capacity</span>
+                    {% endif %}
+                </div>
+                <div class="d-flex justify-content-between">
+                    <small>Allocated: <strong>{{ allocated_hours }}</strong> hrs/week</small>
+                    <small>Capacity: <strong>{{ capacity_hours_per_week }}</strong> hrs/week</small>
+                </div>
+                <div class="progress hours-progress mt-2">
+                    <div class="progress-bar {% if is_over_allocated %}bg-danger{% else %}bg-success{% endif %}" role="progressbar"
+                         style="width: {% widthratio allocated_hours capacity_hours_per_week 100 %}%;"
+                         aria-valuenow="{{ allocated_hours }}" aria-valuemin="0" aria-valuemax="{{ capacity_hours_per_week }}">
+                        {% widthratio allocated_hours capacity_hours_per_week 100 %}%
+                    </div>
+                </div>
             </div>
         </div>
     </div>

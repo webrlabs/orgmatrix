@@ -265,7 +265,7 @@ class DocumentCreateView(LoginRequiredMixin, CreateView): # Add LoginRequiredMix
     def form_valid(self, form):
         # Make sure uploader is set
         document = form.save(commit=False)
-        
+
         # Always set the uploader to ensure we don't get NOT NULL constraint errors
         if hasattr(self.request, 'user') and self.request.user.is_authenticated:
             document.uploader = get_person_for_user(self.request.user)
@@ -274,18 +274,191 @@ class DocumentCreateView(LoginRequiredMixin, CreateView): # Add LoginRequiredMix
             # This could redirect to login or show an error message
             messages.error(self.request, "You must be logged in to upload documents.")
             return redirect('login')  # Redirect to login page
-            
-        # Set LLM processed flag if it's set in the form data
-        if form.cleaned_data.get('use_llm', False):
+
+        # Track whether the user asked for AI enrichment.
+        use_llm = form.cleaned_data.get('use_llm', False)
+        if use_llm:
             document.is_llm_processed = True
-        
+
         # Save the document
         document.save()
         form.save_m2m()  # Save the many-to-many relationships
-        
+
         self.object = document
         messages.success(self.request, f'Document "{self.object.title}" uploaded successfully.')
+
+        # Phase 3: auto-enrich the saved document with an AI-generated summary,
+        # key points, and tags. This runs through the hardened LLM executor and
+        # must never crash the upload — the document is already safely saved.
+        if use_llm:
+            self._auto_enrich_document(document)
+
         return redirect(self.get_success_url())
+
+    def _auto_enrich_document(self, document):
+        """
+        Best-effort AI enrichment of an already-saved document.
+
+        Extracts a summary, key points, and tags via the hardened LLM executor.
+        Any failure (text extraction, AI call, parsing) is logged and surfaced
+        to the user as a message, but never propagates — the upload is preserved.
+        """
+        import logging
+        logger = logging.getLogger(__name__)
+
+        try:
+            from ..llm.executor import get_llm_executor
+            from ..llm.document_parser import LLMDocumentParser
+
+            # Extract text from the stored file.
+            try:
+                file_path = document.file.path
+            except (ValueError, NotImplementedError):
+                # Non-local storage (e.g. S3) does not expose a filesystem path.
+                logger.warning(
+                    "Skipping AI enrichment for document %s: file path unavailable.",
+                    document.pk,
+                )
+                messages.info(
+                    self.request,
+                    'AI enrichment was skipped because the file is not stored locally.'
+                )
+                return
+
+            parser = LLMDocumentParser()
+            document_text = parser.extract_text_from_document(file_path)
+
+            if not document_text or document_text.startswith("ERROR:"):
+                logger.warning(
+                    "AI enrichment for document %s: could not extract text (%s).",
+                    document.pk, document_text,
+                )
+                messages.warning(
+                    self.request,
+                    'AI enrichment could not read this document, so it was saved without an AI summary.'
+                )
+                return
+
+            # Keep within token limits.
+            max_doc_length = 15000
+            if len(document_text) > max_doc_length:
+                document_text = document_text[:max_doc_length] + "...\n[Document truncated due to length]"
+
+            system_prompt = (
+                "You are an assistant that summarizes documents. "
+                "Respond ONLY with a JSON object having exactly these keys: "
+                '"summary" (a 150-250 word string), '
+                '"key_points" (a list of short strings), and '
+                '"tags" (a list of 3-8 short topical tag strings). '
+                "Do not include any text outside the JSON object."
+            )
+            prompt = (
+                "Summarize the following document and extract its key points and topical tags.\n\n"
+                f"{document_text}"
+            )
+
+            executor = get_llm_executor()
+            result = executor.execute_prompt(
+                prompt=prompt,
+                system_prompt=system_prompt,
+                max_tokens=1200,
+                temperature=0.2,
+            )
+
+            if result.get('error'):
+                logger.error(
+                    "AI enrichment for document %s failed: %s",
+                    document.pk, result.get('error_message'),
+                )
+                messages.warning(
+                    self.request,
+                    'AI enrichment was unavailable, so the document was saved without an AI summary.'
+                )
+                return
+
+            parsed = self._parse_enrichment_response(result.get('text', ''))
+            if parsed is None:
+                logger.error(
+                    "AI enrichment for document %s: could not parse LLM response.",
+                    document.pk,
+                )
+                messages.warning(
+                    self.request,
+                    'AI enrichment returned an unreadable result; the document was saved without an AI summary.'
+                )
+                return
+
+            # Apply the enrichment. Only overwrite empty fields so we never clobber
+            # data the user (or the earlier parse step) already provided.
+            updated = False
+            summary = (parsed.get('summary') or '').strip()
+            if summary and not (document.summary or '').strip():
+                document.summary = summary
+                updated = True
+
+            key_points = [str(p).strip() for p in (parsed.get('key_points') or []) if str(p).strip()]
+            if key_points and not document.key_points:
+                document.key_points = key_points
+                updated = True
+
+            if updated:
+                document.save()
+
+            # Attach tags (create them if needed), matching existing tags
+            # case-insensitively to avoid near-duplicates.
+            tag_names = [str(t).strip() for t in (parsed.get('tags') or []) if str(t).strip()]
+            if tag_names:
+                for name in tag_names[:8]:
+                    tag = DocumentTag.objects.filter(name__iexact=name).first()
+                    if tag is None:
+                        tag = DocumentTag.objects.create(name=name)
+                    document.tags.add(tag)
+
+            messages.success(
+                self.request,
+                'AI enrichment added a summary, key points, and tags to this document.'
+            )
+
+        except Exception as e:
+            # Absolute backstop: enrichment must never break the upload.
+            logger.exception("Unexpected error during AI enrichment of document %s: %s", getattr(document, 'pk', '?'), e)
+            messages.warning(
+                self.request,
+                'AI enrichment encountered an error, so the document was saved without an AI summary.'
+            )
+
+    @staticmethod
+    def _parse_enrichment_response(text):
+        """
+        Parse the LLM enrichment response into a dict. Tolerates markdown code
+        fences and surrounding prose. Returns None if no JSON object is found.
+        """
+        import json
+        import re
+
+        if not text:
+            return None
+
+        candidate = text.strip()
+        # Strip ```json ... ``` or ``` ... ``` fences if present.
+        fence = re.match(r'^```(?:json)?\s*(.*?)\s*```$', candidate, re.DOTALL)
+        if fence:
+            candidate = fence.group(1).strip()
+
+        # First try a straight parse, then fall back to the first {...} block.
+        for attempt in (candidate, None):
+            if attempt is None:
+                match = re.search(r'\{.*\}', candidate, re.DOTALL)
+                if not match:
+                    return None
+                attempt = match.group(0)
+            try:
+                data = json.loads(attempt)
+                if isinstance(data, dict):
+                    return data
+            except (ValueError, TypeError):
+                continue
+        return None
     
     def get_success_url(self):
         # Determine where to redirect based on where the upload was initiated from

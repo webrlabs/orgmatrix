@@ -16,6 +16,12 @@
             </form>
             {% endif %}
 
+            {% if waiting_upload_step %}
+            <a href="{% url 'workflow_execution_upload_resume' execution_id=execution.id %}" class="btn btn-success">
+                Upload Document to Continue
+            </a>
+            {% endif %}
+
             {% if execution.status == 'running' or execution.status == 'pending' %}
             <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#cancelModal">
                 Cancel Execution
@@ -23,6 +29,16 @@
             {% endif %}
         </div>
     </div>
+
+    {% if waiting_upload_step %}
+    <div class="alert alert-info">
+        This workflow is paused on step
+        <strong>{{ waiting_upload_step.step.name }}</strong>, waiting for a document upload.
+        <a href="{% url 'workflow_execution_upload_resume' execution_id=execution.id %}" class="alert-link">
+            Upload a document
+        </a> to resume.
+    </div>
+    {% endif %}
     
     <div class="row mb-4">
         <div class="col-md-6">
@@ -226,6 +242,11 @@
                                 <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#aiResultModal{{ log.id }}">
                                     AI Result
                                 </button>
+                                {% endif %}
+                                {% if waiting_upload_step and log.id == waiting_upload_step.id %}
+                                <a href="{% url 'workflow_execution_upload_resume' execution_id=execution.id %}" class="btn btn-sm btn-success">
+                                    Upload
+                                </a>
                                 {% endif %}
                             </td>
                         </tr>

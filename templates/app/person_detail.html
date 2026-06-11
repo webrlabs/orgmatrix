@@ -25,6 +25,9 @@
             <div class="col-md-4"><strong>Supervisor:</strong>
                 {% if person.supervisor %}<a href="{% url 'person_detail' person.supervisor.id %}">{{ person.supervisor.name }}</a>{% else %}N/A{% endif %}
             </div>
+            <div class="col-md-4"><strong>Weekly Capacity:</strong> {{ person.capacity_hours_per_week }} hrs/week
+                {% if person.is_over_allocated %}<span class="badge bg-danger ms-1">Over-allocated ({{ person.allocated_hours }} hrs)</span>{% endif %}
+            </div>
         </div>
         <div class="mt-3">
             <strong>Skills:</strong>

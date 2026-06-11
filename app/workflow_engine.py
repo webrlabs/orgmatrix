@@ -53,6 +53,22 @@ class WorkflowExecutionEngine:
         Returns:
             The created WorkflowExecution instance
         """
+        # The engine executes steps strictly in step_order. The data model
+        # advertises 'parallel' and 'mixed' workflow_types, but no concurrent
+        # fan-out is implemented here. Rather than silently pretend a workflow
+        # ran in parallel, we execute it sequentially (a valid, complete
+        # ordering of any step set) and record a clear notice so operators are
+        # not misled. Removing the unimplemented choices from the create form
+        # lives in app/workflow_forms.py / app/models.py, which are outside
+        # this engine's ownership; this guard keeps runtime behaviour honest.
+        if getattr(self.workflow, 'workflow_type', 'series') != 'series':
+            logger.warning(
+                f"Workflow {self.workflow.id} ({self.workflow.name}) declares "
+                f"workflow_type='{self.workflow.workflow_type}', but the "
+                f"execution engine runs steps sequentially. Executing in "
+                f"step_order; no true parallel fan-out is performed."
+            )
+
         with transaction.atomic():
             # Create a new execution record
             self.execution = EnhancedWorkflowExecution.objects.create(
@@ -247,7 +263,53 @@ class WorkflowExecutionEngine:
             max_tokens=max_tokens,
             temperature=temperature
         )
-        
+
+        # Handle a failed LLM call. We must NOT store the error string as a
+        # successful output or advance the workflow as if the step completed.
+        if result.get("error"):
+            error_message = result.get("error_message") or "AI action failed"
+            logger.error(
+                f"AI step {self.current_step.id} ({self.current_step.name}) failed: "
+                f"{error_message}"
+            )
+
+            # Mark the step itself as failed with the underlying reason.
+            step_log.status = 'failed'
+            step_log.error_message = error_message
+            step_log.output_result = {
+                'error': True,
+                'error_message': error_message,
+                'model_name': result.get("model", "unknown"),
+                'execution_time': result.get("execution_time", 0),
+            }
+            step_log.completed_at = timezone.now()
+            step_log.save()
+
+            # Apply the same required-vs-optional failure handling the engine
+            # uses elsewhere (see _execute_next_step).
+            if self.current_step.is_required:
+                logger.error(
+                    f"Required AI step {self.current_step.name} failed; "
+                    f"marking execution {self.execution.id} as failed."
+                )
+                self.execution.status = 'failed'
+                self.execution.error_message = (
+                    f"Required step {self.current_step.name} failed: {error_message}"
+                )
+                self.execution.completed_at = timezone.now()
+                self.execution.save()
+            else:
+                logger.warning(
+                    f"Optional AI step {self.current_step.name} failed; "
+                    f"skipping to the next step."
+                )
+                self.execution.current_step_order += 1
+                self.execution.save()
+                self._execute_next_step()
+
+            # Do not fall through to the success path.
+            return
+
         # Create AI action result
         ai_result = AIActionResult.objects.create(
             step_execution=step_log,
@@ -269,7 +331,13 @@ class WorkflowExecutionEngine:
         step_log.status = 'completed'
         step_log.completed_at = timezone.now()
         step_log.save()
-        
+
+        logger.info(
+            f"AI step {self.current_step.id} ({self.current_step.name}) completed "
+            f"successfully using model {result.get('model', 'unknown')} "
+            f"({result.get('tokens', 0)} tokens)."
+        )
+
         # Update execution context with the step result
         self.execution_context[f'step_{self.current_step.id}'] = {
             'output': result.get("text", ""),
@@ -593,24 +661,40 @@ class WorkflowExecutionEngine:
     
     def handle_document_upload(self, document_id: int) -> None:
         """
-        Handle a document upload for a document upload step.
-        
+        Handle a document upload for a document upload step and resume the run.
+
+        This is normally invoked from a *fresh* engine instance created by the
+        upload view (the original engine that paused the run is long gone), so
+        we must reload the saved context and rediscover the current step rather
+        than relying on in-memory state set during ``start_execution``.
+
         Args:
             document_id: ID of the uploaded Document
         """
         with transaction.atomic():
+            # Reload the persisted context — a fresh engine instance handling an
+            # upload form submission has an empty in-memory context otherwise.
+            self.execution_context = self.execution.execution_context or {}
+
             # Get the document
             document = Document.objects.get(id=document_id)
-            
-            # Get the step execution log
+
+            # Get the step execution log for the step that is waiting on an
+            # upload. It was left in the 'running' state by
+            # _execute_document_upload_step.
             step_log = StepExecutionLog.objects.get(
                 workflow_execution=self.execution,
                 step_order=self.execution.current_step_order,
                 status='running'
             )
-            
+
+            # Rediscover the current step so context keys resolve correctly even
+            # when this method is called from a freshly constructed engine.
+            self.current_step = step_log.step
+
             # Update the step execution log
             step_log.output_result.update({
+                'status': 'completed',
                 'document_id': document_id,
                 'document_title': document.title,
                 'document_url': document.file.url if hasattr(document, 'file') and document.file else ""
@@ -618,22 +702,52 @@ class WorkflowExecutionEngine:
             step_log.status = 'completed'
             step_log.completed_at = timezone.now()
             step_log.save()
-            
-            # Update execution context
-            self.execution_context[f'step_{self.current_step.id}'].update({
+
+            # Update execution context (setdefault guards against a missing key
+            # when the engine was reconstructed after the pause).
+            self.execution_context.setdefault(f'step_{self.current_step.id}', {}).update({
                 'status': 'completed',
                 'document_id': document_id,
                 'document_title': document.title,
                 'completed_at': step_log.completed_at.isoformat() if step_log.completed_at else None
             })
             self.execution.execution_context = self.execution_context
-            
+
             # Move to the next step
             self.execution.current_step_order += 1
             self.execution.save()
-            
+
+            logger.info(
+                f"Document {document_id} uploaded for step "
+                f"{self.current_step.id} ({self.current_step.name}); "
+                f"resuming execution {self.execution.id}."
+            )
+
             # Execute the next step
             self._execute_next_step()
+
+    def get_waiting_upload_step_log(self) -> Optional[StepExecutionLog]:
+        """
+        Return the StepExecutionLog this run is currently paused on waiting for a
+        document upload, or ``None`` if the run is not waiting for an upload.
+
+        Used by the upload-resume view to validate that an upload is actually
+        expected before accepting one.
+        """
+        if self.execution is None:
+            return None
+        try:
+            step_log = StepExecutionLog.objects.get(
+                workflow_execution=self.execution,
+                step_order=self.execution.current_step_order,
+                status='running'
+            )
+        except ObjectDoesNotExist:
+            return None
+        if (step_log.step.step_type == 'document_upload'
+                and (step_log.output_result or {}).get('status') == 'waiting_for_upload'):
+            return step_log
+        return None
     
     def _complete_execution(self) -> None:
         """

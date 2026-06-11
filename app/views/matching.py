@@ -9,32 +9,117 @@ from django.contrib.auth.decorators import login_required
 
 from ..models import Person, Project, Match, Task, TaskMatch
 
+# Map of common skill abbreviations/aliases to their canonical form.
+# Keys and values are stored lowercase; normalization lowercases/strips first.
+SKILL_SYNONYMS = {
+    'js': 'javascript',
+    'ts': 'typescript',
+    'py': 'python',
+    'ml': 'machine learning',
+    'ai': 'artificial intelligence',
+    'dl': 'deep learning',
+    'nlp': 'natural language processing',
+    'k8s': 'kubernetes',
+    'tf': 'terraform',
+    'gcp': 'google cloud platform',
+    'pm': 'project management',
+    'db': 'database',
+    'sql': 'sql',
+    'postgres': 'postgresql',
+    'react.js': 'react',
+    'reactjs': 'react',
+    'node': 'node.js',
+    'nodejs': 'node.js',
+    'c sharp': 'c#',
+    'csharp': 'c#',
+    'golang': 'go',
+}
+
+
+def normalize_skill(skill):
+    """
+    Normalize a single skill string for comparison.
+
+    Lowercases, strips surrounding whitespace, collapses internal whitespace,
+    and maps known abbreviations/aliases to a canonical form via SKILL_SYNONYMS.
+
+    Args:
+        skill: A raw skill string
+
+    Returns:
+        The normalized skill string
+    """
+    if not skill:
+        return ''
+    cleaned = ' '.join(str(skill).strip().lower().split())
+    return SKILL_SYNONYMS.get(cleaned, cleaned)
+
+
+def normalize_skills(skills):
+    """Normalize a list of skills, dropping any that become empty."""
+    return {normalize_skill(s) for s in skills if normalize_skill(s)}
+
+
 def compute_match_score(person_skills, required_skills):
     """
     Compute match score between person skills and required skills based on skill overlap.
     Returns a float between 0 and 1.
-    
+
+    Skills are normalized (lowercased/stripped + synonym mapping) before comparison
+    so that, e.g., "JS" matches "javascript" and "Py" matches "python".
+
     Args:
         person_skills: List of skills possessed by a person
         required_skills: List of skills required by a project or task
-        
+
     Returns:
         Float between 0 and 1 representing the match score
     """
     if not required_skills:
         return 0.0
-        
-    # Convert skills to lowercase for case-insensitive matching
-    person_skills_lower = [skill.lower() for skill in person_skills]
-    required_skills_lower = [skill.lower() for skill in required_skills]
-    
+
+    # Normalize skills for case-insensitive, synonym-aware matching
+    person_skills_norm = normalize_skills(person_skills)
+    required_skills_norm = normalize_skills(required_skills)
+
+    if not required_skills_norm:
+        return 0.0
+
     # Find overlapping skills
-    matching_skills = set(person_skills_lower).intersection(set(required_skills_lower))
-    
+    matching_skills = person_skills_norm.intersection(required_skills_norm)
+
     # Calculate score as ratio of matched skills to required skills
-    score = len(matching_skills) / len(required_skills_lower)
-    
-    return score
+    score = len(matching_skills) / len(required_skills_norm)
+
+    # Keep score safely within [0, 1]
+    return max(0.0, min(1.0, score))
+
+
+def compute_availability(person):
+    """
+    Report a person's capacity vs. allocated hours.
+
+    This is a non-breaking helper for views/reporting; it does NOT affect the
+    stored Match.score. Returns a dict describing availability.
+
+    Args:
+        person: Person object
+
+    Returns:
+        dict with capacity, allocated, remaining (clamped at >= 0),
+        is_over_allocated, and utilization (allocated/capacity, may exceed 1.0).
+    """
+    capacity = person.capacity_hours_per_week or 0
+    allocated = person.allocated_hours
+    remaining = capacity - allocated
+    utilization = (allocated / capacity) if capacity else 0.0
+    return {
+        'capacity': capacity,
+        'allocated': allocated,
+        'remaining': max(0, remaining),
+        'is_over_allocated': person.is_over_allocated,
+        'utilization': utilization,
+    }
 
 def compute_matches_for_project(project):
     """

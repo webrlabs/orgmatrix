@@ -116,6 +116,11 @@ def employee_dashboard(request, pk):
         'tasks_by_status': tasks_by_status,
         'total_hours_allocated': total_hours_allocated,
         'total_hours_worked': total_hours_worked,
+
+        # Capacity vs. allocation (weekly)
+        'capacity_hours_per_week': person.capacity_hours_per_week,
+        'allocated_hours': person.allocated_hours,
+        'is_over_allocated': person.is_over_allocated,
         'fte_percentage': fte_percentage,
         'task_completion_rate': task_completion_rate,
         'skill_gaps': skill_gaps,

@@ -83,6 +83,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'storages',
     'app.templatetags',
     'app',
 ]
@@ -203,5 +204,100 @@ LOGIN_REDIRECT_URL = 'home'   # Redirect to home page after login
 LOGOUT_REDIRECT_URL = 'home'  # Redirect to home page after logout
 
 # Email settings (for password reset)
+# Default to the console backend. If EMAIL_HOST is configured in the
+# environment, switch to real SMTP delivery (see below).
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='webmaster@localhost')
+
+
+# ---------------------------------------------------------------------------
+# Optional, env-flagged production integrations.
+#
+# Every block below is gated on the *presence* of an environment variable.
+# When the relevant var is absent, the default local/prod behavior configured
+# above is left completely unchanged.
+# ---------------------------------------------------------------------------
+
+# --- S3 media storage (django-storages) ------------------------------------
+# Enabled only when AWS_STORAGE_BUCKET_NAME is set. WhiteNoise continues to
+# serve static files in all cases; only the DEFAULT (media) storage is moved
+# to S3. Heroku's filesystem is ephemeral, so user uploads need S3 to persist.
+AWS_STORAGE_BUCKET_NAME = os.environ.get('AWS_STORAGE_BUCKET_NAME')
+if AWS_STORAGE_BUCKET_NAME:
+    AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID')
+    AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY')
+    AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME')
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = False
+
+    # Django 5.2 storage configuration: route DEFAULT (media) storage to S3,
+    # keep WhiteNoise's compressed-manifest backend for static files.
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3.S3Storage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        },
+    }
+
+# --- SMTP email -------------------------------------------------------------
+# Enabled only when EMAIL_HOST is set. Otherwise the console backend above is
+# kept (emails are printed to the logs).
+EMAIL_HOST = os.environ.get('EMAIL_HOST')
+if EMAIL_HOST:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+    EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+    EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+    EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+
+# --- Sentry error monitoring ------------------------------------------------
+# Enabled only when SENTRY_DSN is set. The import is guarded so a missing
+# sentry-sdk package never crashes startup.
+SENTRY_DSN = os.environ.get('SENTRY_DSN')
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            integrations=[DjangoIntegration()],
+            send_default_pii=False,
+        )
+    except ImportError:
+        # sentry-sdk not installed; skip monitoring rather than failing to boot.
+        pass
+
+# --- Logging ----------------------------------------------------------------
+# Log to the console (stdout) at INFO. Heroku captures stdout/stderr into its
+# log stream, so this is the platform-friendly way to surface app logs.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '[{levelname}] {asctime} {name} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'INFO',
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}

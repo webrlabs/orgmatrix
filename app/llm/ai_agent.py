@@ -168,6 +168,50 @@ class DocumentApprovalInfo(BaseModel):
     reviewed_at: Optional[datetime] = Field(description="Timestamp of review")
 
 
+class StaffingCandidate(BaseModel):
+    """A single ranked staffing candidate with score and matching skills"""
+    person_id: int = Field(description="Person ID")
+    person_name: str = Field(description="Name of the candidate")
+    position: Optional[str] = Field(description="Candidate's position/title", default=None)
+    score: float = Field(description="Match score (0.0 - 1.0); higher is a better fit")
+    matching_skills: List[str] = Field(
+        description="Skills the candidate has that the project/task requires",
+        default_factory=list,
+    )
+    missing_skills: List[str] = Field(
+        description="Required skills the candidate is missing",
+        default_factory=list,
+    )
+    allocated_hours: int = Field(
+        description="Hours already allocated to this person across all assignments",
+        default=0,
+    )
+    capacity_hours_per_week: int = Field(
+        description="The person's weekly capacity in hours",
+        default=0,
+    )
+    is_over_allocated: bool = Field(
+        description="Whether the person is already allocated beyond their weekly capacity",
+        default=False,
+    )
+
+
+class StaffingRecommendation(BaseModel):
+    """Ranked staffing candidates for a project or task, for proposing assignments"""
+    target_type: str = Field(description="Either 'project' or 'task'")
+    target_id: int = Field(description="ID of the project or task")
+    target_title: str = Field(description="Title of the project or task")
+    required_skills: List[str] = Field(
+        description="Skills required by the project or task",
+        default_factory=list,
+    )
+    candidates: List[StaffingCandidate] = Field(
+        description="Ranked candidates, best fit first",
+        default_factory=list,
+    )
+    message: str = Field(description="Human-readable note about the result")
+
+
 class TaskCreationResult(BaseModel):
     """Result of task creation operation"""
     success: bool = Field(description="Whether the task was created successfully")
@@ -1164,6 +1208,182 @@ async def get_document_approval(ctx: RunContext[OrgMatrixDependencies], approval
         except DocumentApproval.DoesNotExist:
             return None
     return await get_approval_by_id_sync(approval_id)
+
+
+def _matching_skills(person_skills, required_skills):
+    """
+    Return (matching, missing) skill lists by comparing a person's skills
+    against a set of required skills, case-insensitively.
+    """
+    person_set = {str(s).strip().lower(): str(s).strip() for s in (person_skills or []) if str(s).strip()}
+    matching = []
+    missing = []
+    for req in (required_skills or []):
+        req_clean = str(req).strip()
+        if not req_clean:
+            continue
+        if req_clean.lower() in person_set:
+            matching.append(req_clean)
+        else:
+            missing.append(req_clean)
+    return matching, missing
+
+
+@org_matrix_agent.tool
+async def recommend_staffing_for_project(
+    ctx: RunContext[OrgMatrixDependencies],
+    project_id: int,
+    limit: int = 5,
+) -> StaffingRecommendation:
+    """
+    Recommend the best people to staff on a project, ranked by their precomputed
+    Match score. For each candidate this returns the match score, which of the
+    project's required skills they have (matching_skills), which they lack
+    (missing_skills), and their current allocation, so you can propose
+    assignments and explain your reasoning.
+
+    Args:
+        project_id: The ID of the project to staff.
+        limit: Maximum number of candidates to return (default 5).
+
+    Returns:
+        A StaffingRecommendation with ranked candidates.
+    """
+    @sync_to_async
+    def get_recommendation_sync(pid, lim):
+        try:
+            project = Project.objects.get(id=pid)
+        except Project.DoesNotExist:
+            return StaffingRecommendation(
+                target_type="project",
+                target_id=pid,
+                target_title="",
+                required_skills=[],
+                candidates=[],
+                message=f"Project with ID {pid} does not exist.",
+            )
+
+        required_skills = project.required_skills
+        capped = max(1, min(int(lim or 5), 25))
+        matches = (
+            Match.objects.filter(project=project)
+            .select_related("person")
+            .order_by("-score")[:capped]
+        )
+
+        candidates = []
+        for m in matches:
+            person = m.person
+            matching, missing = _matching_skills(person.skills, required_skills)
+            candidates.append(StaffingCandidate(
+                person_id=person.id,
+                person_name=person.name,
+                position=person.position,
+                score=m.score,
+                matching_skills=matching,
+                missing_skills=missing,
+                allocated_hours=person.allocated_hours,
+                capacity_hours_per_week=person.capacity_hours_per_week,
+                is_over_allocated=person.is_over_allocated,
+            ))
+
+        if candidates:
+            message = f"Found {len(candidates)} ranked candidate(s) for project '{project.title}'."
+        else:
+            message = (
+                f"No Match rows exist for project '{project.title}'. "
+                "Run the matching process to generate candidate scores."
+            )
+
+        return StaffingRecommendation(
+            target_type="project",
+            target_id=project.id,
+            target_title=project.title,
+            required_skills=required_skills,
+            candidates=candidates,
+            message=message,
+        )
+
+    return await get_recommendation_sync(project_id, limit)
+
+
+@org_matrix_agent.tool
+async def recommend_staffing_for_task(
+    ctx: RunContext[OrgMatrixDependencies],
+    task_id: int,
+    limit: int = 5,
+) -> StaffingRecommendation:
+    """
+    Recommend the best people to staff on a task, ranked by their precomputed
+    TaskMatch score. For each candidate this returns the match score, which of
+    the task's required skills they have (matching_skills), which they lack
+    (missing_skills), and their current allocation, so you can propose
+    assignments and explain your reasoning.
+
+    Args:
+        task_id: The ID of the task to staff.
+        limit: Maximum number of candidates to return (default 5).
+
+    Returns:
+        A StaffingRecommendation with ranked candidates.
+    """
+    @sync_to_async
+    def get_recommendation_sync(tid, lim):
+        try:
+            task = Task.objects.select_related("project").get(id=tid)
+        except Task.DoesNotExist:
+            return StaffingRecommendation(
+                target_type="task",
+                target_id=tid,
+                target_title="",
+                required_skills=[],
+                candidates=[],
+                message=f"Task with ID {tid} does not exist.",
+            )
+
+        # A task may define its own required skills; fall back to the project's.
+        required_skills = task.required_skills or (task.project.required_skills if task.project else [])
+        capped = max(1, min(int(lim or 5), 25))
+        matches = (
+            TaskMatch.objects.filter(task=task)
+            .select_related("person")
+            .order_by("-score")[:capped]
+        )
+
+        candidates = []
+        for m in matches:
+            person = m.person
+            matching, missing = _matching_skills(person.skills, required_skills)
+            candidates.append(StaffingCandidate(
+                person_id=person.id,
+                person_name=person.name,
+                position=person.position,
+                score=m.score,
+                matching_skills=matching,
+                missing_skills=missing,
+                allocated_hours=person.allocated_hours,
+                capacity_hours_per_week=person.capacity_hours_per_week,
+                is_over_allocated=person.is_over_allocated,
+            ))
+
+        if candidates:
+            message = f"Found {len(candidates)} ranked candidate(s) for task '{task.title}'."
+        else:
+            message = (
+                f"No TaskMatch rows exist for task '{task.title}'. "
+                "Run the matching process to generate candidate scores."
+            )
+
+        return StaffingRecommendation(
+            target_type="task",
+            target_id=task.id,
+            target_title=task.title,
+            required_skills=required_skills,
+            candidates=candidates,
+            message=message,
+        )
+
+    return await get_recommendation_sync(task_id, limit)
 
 
 # Helper function to run the agent

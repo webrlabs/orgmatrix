@@ -142,7 +142,7 @@ class LLMDocumentParser:
                     {"role": "user", "content": user_message}
                 ],
                 temperature=0.1,  # Low temperature for structured output
-                max_completion_tokens=2000,  # newer OpenAI models reject `max_tokens`
+                max_completion_tokens=6000,  # newer OpenAI models reject `max_tokens`
                 # Use the Pydantic model to generate the JSON schema for the response format
                 response_format=DocumentMetadata
             )

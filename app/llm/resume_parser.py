@@ -1,141 +1,103 @@
+"""
+LLM-only resume parsing.
+
+Extracts structured profile information (name, email, skills, education,
+experience) from a PDF/DOCX/TXT resume using the configured LLM provider.
+
+This module only *extracts* data and returns a dict — it does not create or
+persist any Person. The caller (the upload view) decides how to apply it.
+"""
+
 import json
 import logging
 
 import litellm
-from pdfminer.high_level import extract_text
 
-from ..models import Person
-from ..llm.provider import get_llm_provider
+from .provider import get_llm_provider
+from .document_parser import LLMDocumentParser
 
-# Set up logging
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+RESUME_FIELDS = ("name", "email", "skills", "education", "experience")
+
+
+class ResumeParseError(Exception):
+    """Raised when a resume cannot be parsed (no text, LLM error, or bad output)."""
 
 
 class LLMResumeParser:
-    """
-    Enhanced resume parser that uses LLMs (via litellm) to extract information from resumes.
-    Supports multiple LLM providers including OpenAI, Anthropic, Google, Ollama, and VLLM.
-    """
-    
+    """Extracts structured information from a resume using the configured LLM."""
+
     def __init__(self):
-        """Initialize the LLM parser with configuration from environment variables"""
         self.provider, self.model = get_llm_provider()
-    
-    def extract_text_from_pdf(self, pdf_path):
-        """Extract text from a PDF file using pdfminer.six"""
-        try:
-            text = extract_text(pdf_path)
-            return text
-        except Exception as e:
-            logger.error(f"Error extracting text from PDF: {e}")
-            return None
-    
+        # Reused only for its multi-format text extraction (pdf/docx/txt) — no
+        # LLM call happens during construction.
+        self._doc_parser = LLMDocumentParser()
+
+    def extract_text(self, file_path, file_extension=None):
+        """Extract plain text from a PDF / DOCX / TXT resume."""
+        text = self._doc_parser.extract_text_from_document(file_path, file_extension)
+        if not text or not text.strip() or str(text).startswith("ERROR:"):
+            raise ResumeParseError(
+                text if (text and str(text).startswith("ERROR:"))
+                else "No readable text could be extracted from the file."
+            )
+        return text
+
     def parse_resume(self, resume_text):
-        """
-        Parse resume text using LLM to extract structured information
-        """
-        # Define the system prompt with instructions for parsing
-        system_prompt = """
-        You are an AI assistant specialized in parsing resumes. Extract the following information:
-        
-        1. Full name
-        2. Email address
-        3. Skills (as a list of strings)
-        4. Education history (as formatted text)
-        5. Work experience (as formatted text)
-        
-        Return the information in a structured JSON format with keys: 
-        "name", "email", "skills", "education", "experience"
-        
-        For skills, identify technical skills, soft skills, languages, tools, and technologies.
-        Only include the JSON output, no other text.
-        """
-        
-        # Define the user message with the resume text
-        user_message = f"Parse the following resume:\n\n{resume_text}"
-        
+        """Send resume text to the LLM and return a dict of extracted fields."""
+        system_prompt = (
+            "You are an assistant that extracts structured data from resumes. "
+            "Return ONLY a JSON object with these keys: "
+            '"name" (string), "email" (string), "skills" (array of strings), '
+            '"education" (string), "experience" (string). '
+            "For skills, include technical skills, tools, technologies, spoken/"
+            "programming languages, and notable soft skills. If a field is not "
+            "present in the resume, use an empty string (or an empty array for "
+            "skills). Do not invent information."
+        )
         try:
-            # Make the API call to the LLM provider
             response = litellm.completion(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_message}
+                    {"role": "user", "content": f"Resume:\n\n{resume_text}"},
                 ],
-                temperature=0.1,  # Low temperature for consistency
-                max_tokens=2000,  # Ensure enough tokens for full response
-                response_format={"type": "json_object"}  # Request JSON response
+                temperature=0.1,
+                max_tokens=2000,
+                response_format={"type": "json_object"},
             )
-            
-            # Extract the generated content
-            generated_content = response.choices[0].message.content
-            logger.debug(f"LLM response: {generated_content}")
-            
-            # Parse the JSON response
-            try:
-                parsed_data = json.loads(generated_content)
-                # Ensure all required fields are present
-                for field in ["name", "email", "skills", "education", "experience"]:
-                    if field not in parsed_data:
-                        parsed_data[field] = "" if field != "skills" else []
-                
-                return parsed_data
-            except json.JSONDecodeError as e:
-                logger.error(f"Error parsing JSON response: {e}")
-                logger.error(f"Raw response: {generated_content}")
-                return self._create_default_response()
-                
         except Exception as e:
-            logger.error(f"Error calling LLM API: {e}")
-            return self._create_default_response()
-    
-    def _create_default_response(self):
-        """Create a default response when parsing fails"""
-        return {
-            "name": "Unknown Name",
-            "email": "",
-            "skills": [],
-            "education": "",
-            "experience": ""
-        }
+            logger.error(f"LLM call failed during resume parsing: {e}")
+            raise ResumeParseError(f"The AI service could not be reached ({e}).")
 
-def process_resume_with_llm(file_path):
+        try:
+            content = response.choices[0].message.content
+            data = json.loads(content)
+        except (json.JSONDecodeError, TypeError, AttributeError, IndexError) as e:
+            logger.error(f"Resume parse: unreadable LLM response: {e}")
+            raise ResumeParseError("The AI returned a response that could not be read.")
+
+        # Normalize to the expected shape.
+        result = {f: data.get(f, [] if f == "skills" else "") for f in RESUME_FIELDS}
+        if isinstance(result["skills"], str):
+            result["skills"] = [s.strip() for s in result["skills"].split(",") if s.strip()]
+        elif not isinstance(result["skills"], list):
+            result["skills"] = []
+        for f in ("name", "email", "education", "experience"):
+            if not isinstance(result[f], str):
+                result[f] = "" if result[f] is None else str(result[f])
+        return result
+
+
+def extract_resume_data(file_path, file_extension=None):
     """
-    Process a resume using LLM and return extracted information
+    Extract structured data from a resume file using the LLM.
+
+    Returns a dict with keys: name, email, skills (list), education, experience.
+    Raises ResumeParseError if no text can be extracted, the LLM call fails, or
+    the response is unreadable.
     """
     parser = LLMResumeParser()
-    resume_text = parser.extract_text_from_pdf(file_path)
-    
-    if not resume_text:
-        logger.error("Failed to extract text from PDF")
-        return None
-        
-    return parser.parse_resume(resume_text)
-
-def create_person_from_resume_llm(file_path):
-    """
-    Create a Person object from a parsed resume using LLM
-    """
-    try:
-        resume_data = process_resume_with_llm(file_path)
-        if not resume_data:
-            logger.error("Failed to parse resume with LLM")
-            return None
-            
-        # Create or update person
-        person, created = Person.objects.update_or_create(
-            email=resume_data.get('email', ''),
-            defaults={
-                'name': resume_data.get('name', 'Unknown'),
-                'skills': resume_data.get('skills', []),
-                'education': resume_data.get('education', ''),
-                'experience': resume_data.get('experience', ''),
-                'resume_file': file_path
-            }
-        )
-        
-        return person
-    except Exception as e:
-        logger.error(f"Error creating person from resume using LLM: {e}")
-        return None
+    text = parser.extract_text(file_path, file_extension)
+    return parser.parse_resume(text)

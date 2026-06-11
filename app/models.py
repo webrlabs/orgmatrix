@@ -24,15 +24,38 @@ class Person(models.Model):
 
     @property
     def allocated_hours(self):
-        """Total hours allocated to this person across all their task assignments"""
-        return self.task_assignments.aggregate(
-            total=models.Sum('hours_allocated')
-        )['total'] or 0
+        """Total hours allocated across this person's active (non-completed)
+        task assignments. This is a lifetime total for the open tasks, NOT a
+        weekly figure (see allocated_hours_per_week for the weekly workload)."""
+        total = 0
+        for assignment in self.task_assignments.select_related('task'):
+            if assignment.task.status != 'completed':
+                total += assignment.hours_allocated or 0
+        return total
+
+    @property
+    def allocated_hours_per_week(self):
+        """Weekly workload: each active assignment's allocated hours spread over
+        the task's duration in weeks, then summed. A task allocating 80 hours
+        over 8 weeks counts as 10 hrs/week. Tasks with no/zero-length dates count
+        as a single week (conservative)."""
+        weekly = 0.0
+        for assignment in self.task_assignments.select_related('task'):
+            task = assignment.task
+            if task.status == 'completed':
+                continue
+            weeks = 1.0
+            if task.start_date and task.end_date:
+                days = (task.end_date - task.start_date).days
+                if days > 0:
+                    weeks = max(days / 7.0, 1.0)
+            weekly += (assignment.hours_allocated or 0) / weeks
+        return round(weekly, 1)
 
     @property
     def is_over_allocated(self):
-        """Whether this person's allocated hours exceed their weekly capacity"""
-        return self.allocated_hours > self.capacity_hours_per_week
+        """Whether the prorated weekly workload exceeds the weekly capacity."""
+        return self.allocated_hours_per_week > self.capacity_hours_per_week
 
     @property
     def skills(self):
@@ -438,7 +461,6 @@ class DocumentWorkflow(models.Model):
     WORKFLOW_TYPE_CHOICES = (
         ('series', 'Series (Sequential)'),
         ('parallel', 'Parallel (Concurrent)'),
-        ('mixed', 'Mixed (Series + Parallel)'),
     )
     
     name = models.CharField(max_length=255, help_text="Name of the workflow")

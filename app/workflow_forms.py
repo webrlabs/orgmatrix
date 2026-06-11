@@ -19,7 +19,16 @@ class DocumentWorkflowForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         self.created_by = kwargs.pop('created_by', None)
         super().__init__(*args, **kwargs)
-    
+        # Builder workflows run on the execution engine, which executes steps
+        # strictly in step_order. Only offer 'series' so we don't advertise
+        # concurrent execution the engine doesn't perform.
+        self.fields['workflow_type'].choices = [('series', 'Series (Sequential)')]
+        self.fields['workflow_type'].initial = 'series'
+        self.fields['workflow_type'].help_text = (
+            "Steps run sequentially in order. (Concurrent multi-approver routing "
+            "is available via 'Route document for approval'.)"
+        )
+
     def save(self, commit=True):
         workflow = super().save(commit=False)
         if self.created_by and not workflow.pk:  # Only set on creation

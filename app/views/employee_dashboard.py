@@ -120,6 +120,7 @@ def employee_dashboard(request, pk):
         # Capacity vs. allocation (weekly)
         'capacity_hours_per_week': person.capacity_hours_per_week,
         'allocated_hours': person.allocated_hours,
+        'allocated_hours_per_week': person.allocated_hours_per_week,
         'is_over_allocated': person.is_over_allocated,
         'fte_percentage': fte_percentage,
         'task_completion_rate': task_completion_rate,

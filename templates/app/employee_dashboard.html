@@ -265,16 +265,17 @@
                     {% endif %}
                 </div>
                 <div class="d-flex justify-content-between">
-                    <small>Allocated: <strong>{{ allocated_hours }}</strong> hrs/week</small>
+                    <small>Allocated: <strong>{{ allocated_hours_per_week }}</strong> hrs/week</small>
                     <small>Capacity: <strong>{{ capacity_hours_per_week }}</strong> hrs/week</small>
                 </div>
                 <div class="progress hours-progress mt-2">
                     <div class="progress-bar {% if is_over_allocated %}bg-danger{% else %}bg-success{% endif %}" role="progressbar"
-                         style="width: {% widthratio allocated_hours capacity_hours_per_week 100 %}%;"
-                         aria-valuenow="{{ allocated_hours }}" aria-valuemin="0" aria-valuemax="{{ capacity_hours_per_week }}">
-                        {% widthratio allocated_hours capacity_hours_per_week 100 %}%
+                         style="width: {% widthratio allocated_hours_per_week capacity_hours_per_week 100 %}%;"
+                         aria-valuenow="{{ allocated_hours_per_week }}" aria-valuemin="0" aria-valuemax="{{ capacity_hours_per_week }}">
+                        {% widthratio allocated_hours_per_week capacity_hours_per_week 100 %}%
                     </div>
                 </div>
+                <small class="text-muted d-block mt-1">{{ allocated_hours }} total hrs across open tasks</small>
             </div>
         </div>
     </div>

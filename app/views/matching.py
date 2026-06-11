@@ -105,12 +105,19 @@ def compute_availability(person):
     Args:
         person: Person object
 
+    All hour figures are WEEKLY so they are comparable to capacity_hours_per_week:
+    `allocated` is the prorated weekly workload (each task's hours spread over its
+    duration). Returns a dict describing availability.
+
+    Args:
+        person: Person object
+
     Returns:
-        dict with capacity, allocated, remaining (clamped at >= 0),
+        dict with capacity, allocated (weekly), remaining (clamped at >= 0),
         is_over_allocated, and utilization (allocated/capacity, may exceed 1.0).
     """
     capacity = person.capacity_hours_per_week or 0
-    allocated = person.allocated_hours
+    allocated = person.allocated_hours_per_week
     remaining = capacity - allocated
     utilization = (allocated / capacity) if capacity else 0.0
     return {

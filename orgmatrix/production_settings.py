@@ -193,3 +193,15 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Authentication settings
+# Without these, LOGIN_URL falls back to Django's default ('/accounts/login/'),
+# so @login_required redirects to a path that does not exist (the real login
+# view is the 'login' URL name at /auth/login/) and the browser gets a 404.
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'home'   # Redirect to home page after login
+LOGOUT_REDIRECT_URL = 'home'  # Redirect to home page after logout
+
+# Email settings (for password reset)
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='webmaster@localhost')

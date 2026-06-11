@@ -18,6 +18,10 @@ from .document_parser import LLMDocumentParser
 
 logger = logging.getLogger(__name__)
 
+# Let litellm drop provider-unsupported params (e.g. a `temperature` some
+# reasoning models reject) instead of raising.
+litellm.drop_params = True
+
 RESUME_FIELDS = ("name", "email", "skills", "education", "experience")
 
 
@@ -64,7 +68,7 @@ class LLMResumeParser:
                     {"role": "user", "content": f"Resume:\n\n{resume_text}"},
                 ],
                 temperature=0.1,
-                max_tokens=2000,
+                max_completion_tokens=2000,
                 response_format={"type": "json_object"},
             )
         except Exception as e:

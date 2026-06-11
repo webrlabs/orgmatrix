@@ -7,6 +7,9 @@ import litellm
 from pdfminer.high_level import extract_text
 from pydantic import BaseModel, Field, ValidationError
 
+# Let litellm drop provider-unsupported params instead of raising.
+litellm.drop_params = True
+
 from ..llm.provider import get_llm_provider
 from ..llm.prompts import DOCUMENT_PARSER_PROMPT
 
@@ -139,7 +142,7 @@ class LLMDocumentParser:
                     {"role": "user", "content": user_message}
                 ],
                 temperature=0.1,  # Low temperature for structured output
-                max_tokens=2000,  # Adjust as needed
+                max_completion_tokens=2000,  # newer OpenAI models reject `max_tokens`
                 # Use the Pydantic model to generate the JSON schema for the response format
                 response_format=DocumentMetadata
             )

@@ -193,18 +193,32 @@ class LLMExecutor:
         handling. Unsupported providers raise ValueError.
         """
         if self.provider_name == "openai":
+            import openai
+
             messages = []
             if system_prompt:
                 messages.append({"role": "system", "content": system_prompt})
             messages.append({"role": "user", "content": prompt})
 
-            response = self.client.chat.completions.create(
-                model=self.model_name,
-                messages=messages,
-                max_tokens=max_tokens,
-                temperature=temperature,
-                timeout=request_timeout,
-            )
+            # Newer OpenAI models require `max_completion_tokens` (not the
+            # deprecated `max_tokens`); some reasoning models also reject a
+            # non-default temperature. Build params accordingly and retry once
+            # without temperature if the model refuses it.
+            params = {
+                "model": self.model_name,
+                "messages": messages,
+                "max_completion_tokens": max_tokens,
+                "temperature": temperature,
+                "timeout": request_timeout,
+            }
+            try:
+                response = self.client.chat.completions.create(**params)
+            except openai.BadRequestError as e:
+                if "temperature" in str(e).lower():
+                    params.pop("temperature", None)
+                    response = self.client.chat.completions.create(**params)
+                else:
+                    raise
 
             response_text = response.choices[0].message.content
             token_count = self._extract_total_tokens(getattr(response, "usage", None))

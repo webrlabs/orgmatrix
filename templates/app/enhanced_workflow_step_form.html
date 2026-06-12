@@ -3,141 +3,42 @@
 
 {% block title %}{{ title }} - OrgMatrix{% endblock %}
 
-{% block extra_css %}
-<style>
-.step-form-container {
-    max-width: 900px;
-    margin: 0 auto;
-}
-
-.form-header {
-    background: linear-gradient(135deg, #6f42c1 0%, #007bff 100%);
-    color: white;
-    padding: 2rem;
-    border-radius: 0.5rem;
-    margin-bottom: 2rem;
-    text-align: center;
-}
-
-.form-section {
-    background: white;
-    border: 1px solid #dee2e6;
-    border-radius: 0.5rem;
-    padding: 2rem;
-    margin-bottom: 2rem;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.form-section h5 {
-    border-bottom: 2px solid #6f42c1;
-    padding-bottom: 0.5rem;
-    margin-bottom: 1.5rem;
-    color: #6f42c1;
-}
-
-.step-type-fields {
-    display: none;
-    margin-top: 1rem;
-    padding: 1rem;
-    background-color: #f8f9fa;
-    border-radius: 0.375rem;
-    border-left: 4px solid #6f42c1;
-}
-
-.step-type-fields.active {
-    display: block;
-}
-
-.context-variables-preview {
-    background-color: #e9ecef;
-    border-radius: 0.25rem;
-    padding: 0.75rem;
-    font-family: monospace;
-    font-size: 0.875rem;
-    max-height: 150px;
-    overflow-y: auto;
-}
-
-.form-actions {
-    background-color: #f8f9fa;
-    padding: 1.5rem;
-    border-radius: 0.5rem;
-    text-align: center;
-}
-</style>
-{% endblock %}
-
 {% block content %}
 <div class="container-fluid">
     <div class="step-form-container">
-        <!-- Form Header -->
-        <div class="form-header">
-            <i class="fas fa-plus-circle fa-2x mb-3"></i>
-            <h2 class="mb-2">{{ title }}</h2>
-            <p class="mb-0">Configure a workflow step with AI capabilities</p>
+        <div class="page-header-slim">
+            <div>
+                <h1 class="page-title">{{ title }}</h1>
+                <p class="page-subtitle">Configure a workflow step with AI capabilities</p>
+            </div>
+            <div class="page-header-actions">
+                <a href="{% url 'enhanced_workflow_builder' workflow.pk %}" class="btn btn-sm btn-outline-secondary">
+                    <span class="material-symbols-outlined">arrow_back</span> Back
+                </a>
+            </div>
         </div>
 
         <form method="post" id="stepForm">
             {% csrf_token %}
-            
+
             <!-- Basic Information Section -->
             <div class="form-section">
-                <h5><i class="fas fa-info-circle mr-2"></i>Basic Information</h5>
-                
-                <div class="row">
-                    <div class="col-md-8">
-                        <div class="mb-3">
-                            <label for="{{ form.name.id_for_label }}" class="form-label">Step Name *</label>
-                            {{ form.name }}
-                            {% if form.name.errors %}
-                                <div class="text-danger">{{ form.name.errors }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="mb-3">
-                            <label for="{{ form.step_order.id_for_label }}" class="form-label">Step Order *</label>
-                            {{ form.step_order }}
-                            {% if form.step_order.errors %}
-                                <div class="text-danger">{{ form.step_order.errors }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mb-3">
-                    <label for="{{ form.description.id_for_label }}" class="form-label">Description</label>
-                    {{ form.description }}
-                    {% if form.description.errors %}
-                        <div class="text-danger">{{ form.description.errors }}</div>
-                    {% endif %}
-                </div>
+                <div class="form-section-title"><span class="material-symbols-outlined">info</span> Basic Information</div>
 
                 <div class="row">
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label for="{{ form.step_type.id_for_label }}" class="form-label">Step Type *</label>
-                            {{ form.step_type }}
-                            {% if form.step_type.errors %}
-                                <div class="text-danger">{{ form.step_type.errors }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="mb-3">
-                            <label for="{{ form.days_to_complete.id_for_label }}" class="form-label">Days to Complete</label>
-                            {{ form.days_to_complete }}
-                            {% if form.days_to_complete.errors %}
-                                <div class="text-danger">{{ form.days_to_complete.errors }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="form-check mt-4">
+                    {% include 'partials/_field.html' with field=form.name cols='8' %}
+                    {% include 'partials/_field.html' with field=form.step_order cols='4' %}
+                </div>
+
+                {% include 'partials/_field.html' with field=form.description %}
+
+                <div class="row align-items-end">
+                    {% include 'partials/_field.html' with field=form.step_type cols='6' %}
+                    {% include 'partials/_field.html' with field=form.days_to_complete cols='3' %}
+                    <div class="col-md-3 mb-3">
+                        <div class="form-check mt-2">
                             {{ form.is_required }}
-                            <label class="form-check-label" for="{{ form.is_required.id_for_label }}">
-                                Required Step
-                            </label>
+                            <label class="form-check-label" for="{{ form.is_required.id_for_label }}">Required Step</label>
                         </div>
                     </div>
                 </div>
@@ -146,8 +47,8 @@
             <!-- AI Action Block Section -->
             <div class="step-type-fields" id="ai-action-fields">
                 <div class="form-section">
-                    <h5><i class="fas fa-brain mr-2"></i>AI Action Configuration</h5>
-                    
+                    <div class="form-section-title"><span class="material-symbols-outlined">smart_toy</span> AI Action Configuration</div>
+
                     <div class="mb-3">
                         <label for="{{ form.ai_prompt.id_for_label }}" class="form-label">AI Prompt Template *</label>
                         {{ form.ai_prompt }}
@@ -155,9 +56,7 @@
                             Use template variables like <code>{% templatetag openvariable %} document.title {% templatetag closevariable %}</code> or <code>{% templatetag openvariable %} step_1.output {% templatetag closevariable %}</code>
                             to reference context from previous steps.
                         </div>
-                        {% if form.ai_prompt.errors %}
-                            <div class="text-danger">{{ form.ai_prompt.errors }}</div>
-                        {% endif %}
+                        {% if form.ai_prompt.errors %}<div class="invalid-feedback d-block">{{ form.ai_prompt.errors }}</div>{% endif %}
                     </div>
 
                     <div class="mb-3">
@@ -167,25 +66,8 @@
                     </div>
 
                     <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="{{ form.ai_max_tokens.id_for_label }}" class="form-label">Max Tokens</label>
-                                {{ form.ai_max_tokens }}
-                                {% if form.ai_max_tokens.errors %}
-                                    <div class="text-danger">{{ form.ai_max_tokens.errors }}</div>
-                                {% endif %}
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="{{ form.ai_temperature.id_for_label }}" class="form-label">Temperature</label>
-                                {{ form.ai_temperature }}
-                                <div class="form-text">0.0 = deterministic, 1.0 = creative</div>
-                                {% if form.ai_temperature.errors %}
-                                    <div class="text-danger">{{ form.ai_temperature.errors }}</div>
-                                {% endif %}
-                            </div>
-                        </div>
+                        {% include 'partials/_field.html' with field=form.ai_max_tokens cols='6' %}
+                        {% include 'partials/_field.html' with field=form.ai_temperature cols='6' %}
                     </div>
                 </div>
             </div>
@@ -193,8 +75,8 @@
             <!-- Document Upload Section -->
             <div class="step-type-fields" id="document-upload-fields">
                 <div class="form-section">
-                    <h5><i class="fas fa-upload mr-2"></i>Document Upload Configuration</h5>
-                    
+                    <div class="form-section-title"><span class="material-symbols-outlined">upload</span> Document Upload Configuration</div>
+
                     <div class="mb-3">
                         <label class="form-label">Allowed File Types</label>
                         <div class="row">
@@ -207,9 +89,7 @@
                             </div>
                             {% endfor %}
                         </div>
-                        {% if form.upload_file_types.errors %}
-                            <div class="text-danger">{{ form.upload_file_types.errors }}</div>
-                        {% endif %}
+                        {% if form.upload_file_types.errors %}<div class="invalid-feedback d-block">{{ form.upload_file_types.errors }}</div>{% endif %}
                     </div>
 
                     <div class="form-check">
@@ -224,99 +104,64 @@
             <!-- Conditional Logic Section -->
             <div class="step-type-fields" id="conditional-fields">
                 <div class="form-section">
-                    <h5><i class="fas fa-code-branch mr-2"></i>Conditional Logic Configuration</h5>
-                    
+                    <div class="form-section-title"><span class="material-symbols-outlined">fork_right</span> Conditional Logic Configuration</div>
                     <div class="row">
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <label for="{{ form.condition_field.id_for_label }}" class="form-label">Field to Evaluate</label>
-                                {{ form.condition_field }}
-                                {% if form.condition_field.errors %}
-                                    <div class="text-danger">{{ form.condition_field.errors }}</div>
-                                {% endif %}
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <label for="{{ form.condition_operator.id_for_label }}" class="form-label">Operator</label>
-                                {{ form.condition_operator }}
-                                {% if form.condition_operator.errors %}
-                                    <div class="text-danger">{{ form.condition_operator.errors }}</div>
-                                {% endif %}
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="mb-3">
-                                <label for="{{ form.condition_value.id_for_label }}" class="form-label">Value</label>
-                                {{ form.condition_value }}
-                                {% if form.condition_value.errors %}
-                                    <div class="text-danger">{{ form.condition_value.errors }}</div>
-                                {% endif %}
-                            </div>
-                        </div>
+                        {% include 'partials/_field.html' with field=form.condition_field cols='4' %}
+                        {% include 'partials/_field.html' with field=form.condition_operator cols='4' %}
+                        {% include 'partials/_field.html' with field=form.condition_value cols='4' %}
                     </div>
                 </div>
             </div>
 
             <!-- Advanced Settings Section -->
             <div class="form-section">
-                <h5><i class="fas fa-cogs mr-2"></i>Advanced Settings</h5>
-                
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label for="{{ form.parallel_group.id_for_label }}" class="form-label">Parallel Group</label>
-                            {{ form.parallel_group }}
-                            <div class="form-text">Steps with the same group ID will run in parallel</div>
-                            {% if form.parallel_group.errors %}
-                                <div class="text-danger">{{ form.parallel_group.errors }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="form-check mt-4">
+                <div class="form-section-title"><span class="material-symbols-outlined">tune</span> Advanced Settings</div>
+                <div class="row align-items-end">
+                    {% include 'partials/_field.html' with field=form.parallel_group cols='6' %}
+                    <div class="col-md-3 mb-3">
+                        <div class="form-check mt-2">
                             {{ form.auto_escalate }}
-                            <label class="form-check-label" for="{{ form.auto_escalate.id_for_label }}">
-                                Auto-escalate if overdue
-                            </label>
+                            <label class="form-check-label" for="{{ form.auto_escalate.id_for_label }}">Auto-escalate if overdue</label>
                         </div>
                     </div>
-                    <div class="col-md-3">
-                        <div class="mb-3">
-                            <label for="{{ form.escalation_days.id_for_label }}" class="form-label">Escalation Days</label>
-                            {{ form.escalation_days }}
-                            {% if form.escalation_days.errors %}
-                                <div class="text-danger">{{ form.escalation_days.errors }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
+                    {% include 'partials/_field.html' with field=form.escalation_days cols='3' %}
                 </div>
             </div>
 
             <!-- Form Actions -->
-            <div class="form-actions">
-                <button type="submit" class="btn btn-primary btn-lg me-3">
-                    <i class="fas fa-save me-2"></i>Save Step
-                </button>
-                <a href="{% url 'enhanced_workflow_builder' workflow.pk %}" class="btn btn-secondary btn-lg">
-                    <i class="fas fa-times me-2"></i>Cancel
+            <div class="d-flex justify-content-end gap-2 mb-4">
+                <a href="{% url 'enhanced_workflow_builder' workflow.pk %}" class="btn btn-outline-secondary">
+                    <span class="material-symbols-outlined">close</span> Cancel
                 </a>
+                <button type="submit" class="btn btn-primary">
+                    <span class="material-symbols-outlined">save</span> Save Step
+                </button>
             </div>
         </form>
     </div>
 </div>
+{% endblock %}
 
+{% block extra_css %}
+<style>
+.step-form-container { max-width: 920px; margin: 0 auto; }
+.step-type-fields { display: none; }
+.step-type-fields.active { display: block; }
+/* Visual cue that these blocks are type-specific */
+.step-type-fields.active > .form-section { border-left: 4px solid var(--color-primary); }
+</style>
+{% endblock %}
+
+{% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const stepTypeSelect = document.getElementById('id_step_type');
-    
+    if (!stepTypeSelect) return;
+
     function toggleStepTypeFields() {
-        // Hide all step type fields
         document.querySelectorAll('.step-type-fields').forEach(function(el) {
             el.classList.remove('active');
         });
-        
-        // Show relevant fields based on selected type
         const selectedType = stepTypeSelect.value;
         if (selectedType === 'ai_action') {
             document.getElementById('ai-action-fields').classList.add('active');
@@ -326,11 +171,8 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('conditional-fields').classList.add('active');
         }
     }
-    
-    // Initial setup
+
     toggleStepTypeFields();
-    
-    // Update on change
     stepTypeSelect.addEventListener('change', toggleStepTypeFields);
 });
 </script>

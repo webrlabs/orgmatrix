@@ -7,7 +7,7 @@
     <div class="mb-4">
         <h1 class="mb-2">Upload Document</h1>
         <h5 class="text-muted">
-            {{ execution.workflow_instance.workflow.name }} &mdash; Step: {{ step.name }}
+            {{ execution.workflow.name }} &mdash; Step: {{ step.name }}
         </h5>
     </div>
 
@@ -73,7 +73,7 @@
                     <h6 class="card-title">Workflow Context</h6>
                     <p class="mb-1"><strong>Document:</strong> {{ document.title }}</p>
                     <p class="mb-1"><strong>Started by:</strong>
-                        {{ execution.workflow_instance.initiated_by.name }}</p>
+                        {{ execution.initiated_by.name }}</p>
                     <p class="mb-0"><strong>Step order:</strong> {{ step.step_order }}</p>
                     <hr>
                     <p class="text-muted mb-0">

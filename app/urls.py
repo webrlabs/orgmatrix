@@ -14,12 +14,13 @@ from app.views.task import (
     TaskCreateView, TaskUpdateView, TaskDetailView, TaskDeleteView,
     update_task_status)
 from app.views.milestone import (
-    MilestoneCreateView, MilestoneUpdateView, MilestoneDeleteView, MilestoneDetailView)
+    MilestoneCreateView, MilestoneUpdateView, MilestoneDeleteView, MilestoneDetailView,
+    milestone_toggle)
 from app.views.deliverable import (
-    DeliverableCreateView, DeliverableUpdateView, DeliverableDeleteView, DeliverableDetailView)
+    DeliverableCreateView, DeliverableUpdateView, DeliverableDeleteView, DeliverableDetailView,
+    deliverable_toggle)
 from app.views.matching import (
-    compute_match_score, compute_matches_for_project, compute_matches_for_task,
-    compute_all_matches)
+    compute_project_matches, compute_task_matches, compute_all_matches)
 from app.views.chart import (
     org_chart_view, project_gantt_view, project_gantt_data,
     gantt_item_handler, gantt_link_handler)
@@ -64,18 +65,19 @@ urlpatterns = [
     path('milestone/<int:pk>/', MilestoneDetailView.as_view(), name='milestone_detail'),
     path('milestone/<int:pk>/update/', MilestoneUpdateView.as_view(), name='milestone_update'),
     path('milestone/<int:pk>/delete/', MilestoneDeleteView.as_view(), name='milestone_delete'),
+    path('milestone/<int:pk>/toggle/', milestone_toggle, name='milestone_toggle'),
 
     # Deliverables
     path('project/<int:project_id>/deliverable_create/', DeliverableCreateView.as_view(), name='deliverable_create'),
     path('deliverable/<int:pk>/', DeliverableDetailView.as_view(), name='deliverable_detail'),
     path('deliverable/<int:pk>/update/', DeliverableUpdateView.as_view(), name='deliverable_update'),
     path('deliverable/<int:pk>/delete/', DeliverableDeleteView.as_view(), name='deliverable_delete'),
+    path('deliverable/<int:pk>/toggle/', deliverable_toggle, name='deliverable_toggle'),
 
     # Matching
-    path('compute_match_score/', login_required(compute_match_score), name='compute_match_score'),
-    path('compute_matches_for_project/', login_required(compute_matches_for_project), name='compute_matches_for_project'),
-    path('compute_matches_for_task/', login_required(compute_matches_for_task), name='compute_matches_for_task'),
-    path('compute_all_matches/', login_required(compute_all_matches), name='compute_all_matches'),
+    path('compute_matches_for_project/<int:pk>/', compute_project_matches, name='compute_matches_for_project'),
+    path('compute_matches_for_task/<int:pk>/', compute_task_matches, name='compute_matches_for_task'),
+    path('compute_all_matches/', compute_all_matches, name='compute_all_matches'),
 
     # Org-char
     path('org-chart/', login_required(org_chart_view), name='org_chart'),

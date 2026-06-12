@@ -2,42 +2,100 @@
 
 {% block title %}Personnel Directory - OrgMatrix{% endblock %}
 
-{% block page_title %}Personnel Directory{% endblock %}
+{% comment %}
+  page_title is rendered by base.html as a bare string inside page_header.
+  We override page_header entirely to get the slim header + primary action,
+  and blank page_title so it isn't rendered twice.
+{% endcomment %}
+{% block page_title %}{% endblock %}
+
+{% block page_header %}
+<div class="page-header-slim">
+    <div>
+        <h1 class="page-title">Personnel Directory</h1>
+        <p class="page-subtitle">{{ paginator.count }} profile{{ paginator.count|pluralize }}</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'upload_resume' %}" class="btn btn-primary">
+            <span class="material-symbols-outlined align-middle">upload_file</span>
+            Upload Resume
+        </a>
+    </div>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-8">
-        <form method="get" class="d-flex">
-            <input type="text" name="q" class="form-control me-2" placeholder="Search by name, email, or skill" 
-                   value="{{ request.GET.q }}">
-            <button type="submit" class="btn btn-primary">Search</button>
-        </form>
-    </div>
-    <div class="col-md-4 text-end">
-        <a href="{% url 'upload_resume' %}" class="btn btn-success">Upload Resume</a>
-    </div>
+{% comment %}
+  Helper: this list honors ?q= (search) and ?sort= (whitelisted field, '-' = desc).
+  Sortable headers below toggle asc/desc and preserve the current search via
+  hidden fields / querystring; pagination preserves everything via the partial.
+{% endcomment %}
+
+<!-- Toolbar: search -->
+<div class="toolbar">
+    <form method="get" action="{% url 'person_list' %}">
+        <div class="toolbar-search">
+            <input type="text" name="q" class="form-control form-control-sm"
+                   placeholder="Search by name, email, or skill"
+                   value="{{ current_search }}">
+        </div>
+        {# keep the active sort when re-searching #}
+        {% if current_sort %}<input type="hidden" name="sort" value="{{ current_sort }}">{% endif %}
+        <button type="submit" class="btn btn-sm btn-primary">
+            <span class="material-symbols-outlined align-middle">search</span> Search
+        </button>
+        {% if current_search %}
+            <a href="{% url 'person_list' %}{% if current_sort %}?sort={{ current_sort }}{% endif %}"
+               class="btn btn-sm btn-outline-secondary">Clear</a>
+        {% endif %}
+        <span class="toolbar-spacer"></span>
+    </form>
 </div>
 
 {% if people %}
+    <!-- Bulk-action bar (hidden until at least one row is selected) -->
+    <div class="toolbar" id="bulkBar" style="display:none;">
+        <span id="bulkCount" class="fw-semibold">0 selected</span>
+        <span class="toolbar-spacer"></span>
+        <button type="button" id="bulkDeleteBtn" class="btn btn-sm btn-outline-danger">
+            <span class="material-symbols-outlined align-middle">delete</span>
+            Delete selected
+        </button>
+        <button type="button" id="bulkClearBtn" class="btn btn-sm btn-outline-secondary">Clear</button>
+    </div>
+
     <div class="card">
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-hover">
+                <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Name</th>
-                            <th>Email</th>
+                            <th style="width:1%;">
+                                <input type="checkbox" id="selectAll" class="form-check-input"
+                                       aria-label="Select all rows">
+                            </th>
+                            {% with f='name' %}<th class="sortable {% if current_sort == f %}sort-asc{% elif current_sort == '-'|add:f %}sort-desc{% endif %}"><a href="?sort={% if current_sort == f %}-{% endif %}{{ f }}{% if current_search %}&q={{ current_search|urlencode }}{% endif %}">Name</a></th>{% endwith %}
+                            {% with f='email' %}<th class="sortable {% if current_sort == f %}sort-asc{% elif current_sort == '-'|add:f %}sort-desc{% endif %}"><a href="?sort={% if current_sort == f %}-{% endif %}{{ f }}{% if current_search %}&q={{ current_search|urlencode }}{% endif %}">Email</a></th>{% endwith %}
+                            {% with f='position' %}<th class="sortable {% if current_sort == f %}sort-asc{% elif current_sort == '-'|add:f %}sort-desc{% endif %}"><a href="?sort={% if current_sort == f %}-{% endif %}{{ f }}{% if current_search %}&q={{ current_search|urlencode }}{% endif %}">Position</a></th>{% endwith %}
                             <th>Skills</th>
-                            <th>Actions</th>
+                            {% with f='capacity' %}<th class="sortable {% if current_sort == f %}sort-asc{% elif current_sort == '-'|add:f %}sort-desc{% endif %}"><a href="?sort={% if current_sort == f %}-{% endif %}{{ f }}{% if current_search %}&q={{ current_search|urlencode }}{% endif %}">Capacity</a></th>{% endwith %}
+                            <th class="row-actions-col">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for person in people %}
                             <tr>
                                 <td>
+                                    <input type="checkbox" class="form-check-input row-select"
+                                           value="{% url 'person_delete' person.id %}"
+                                           data-label="{{ person.name }}"
+                                           aria-label="Select {{ person.name }}">
+                                </td>
+                                <td>
                                     <a href="{% url 'person_detail' person.id %}">{{ person.name }}</a>
                                 </td>
                                 <td>{{ person.email }}</td>
+                                <td>{{ person.position|default:"—" }}</td>
                                 <td>
                                     {% for skill in person.skills|slice:":3" %}
                                         <span class="skill-badge">{{ skill }}</span>
@@ -47,15 +105,21 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <a href="{% url 'person_detail' person.id %}" class="btn btn-sm btn-outline-primary">
-                                        View
-                                    </a>
-                                    <a href="{% url 'person_update' person.id %}" class="btn btn-sm btn-outline-secondary">
-                                        Edit
-                                    </a>
-                                    <a href="{% url 'person_delete' person.id %}" class="btn btn-sm btn-outline-danger">
-                                        Delete
-                                    </a>
+                                    {% if person.capacity_hours_per_week %}
+                                        {{ person.capacity_hours_per_week }} h/wk
+                                    {% else %}<span class="text-muted">—</span>{% endif %}
+                                </td>
+                                <td>
+                                    <div class="row-actions">
+                                        <a href="{% url 'person_detail' person.id %}" class="btn btn-sm btn-outline-primary">View</a>
+                                        <a href="{% url 'person_update' person.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                data-delete-url="{% url 'person_delete' person.id %}"
+                                                data-delete-label="Profile: {{ person.name }}"
+                                                data-bs-toggle="modal" data-bs-target="#confirmDeleteModal">
+                                            Delete
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         {% endfor %}
@@ -64,67 +128,96 @@
             </div>
         </div>
     </div>
-    
-    <!-- Pagination -->
-    {% if is_paginated %}
-    <nav aria-label="Page navigation" class="mt-4">
-        <ul class="pagination justify-content-center">
-            {% if page_obj.has_previous %}
-                <li class="page-item">
-                    <a class="page-link" href="?page=1{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">&laquo; First</a>
-                </li>
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">Previous</a>
-                </li>
-            {% else %}
-                <li class="page-item disabled">
-                    <a class="page-link" href="#">&laquo; First</a>
-                </li>
-                <li class="page-item disabled">
-                    <a class="page-link" href="#">Previous</a>
-                </li>
-            {% endif %}
-            
-            <li class="page-item active">
-                <span class="page-link">
-                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-                </span>
-            </li>
-            
-            {% if page_obj.has_next %}
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">Next</a>
-                </li>
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">Last &raquo;</a>
-                </li>
-            {% else %}
-                <li class="page-item disabled">
-                    <a class="page-link" href="#">Next</a>
-                </li>
-                <li class="page-item disabled">
-                    <a class="page-link" href="#">Last &raquo;</a>
-                </li>
-            {% endif %}
-        </ul>
-    </nav>
-    {% endif %}
-    
+
+    {% include 'partials/_pagination.html' with page_obj=page_obj %}
+
 {% else %}
     <div class="card">
         <div class="card-body">
-            <p class="text-center">No personnel records found.</p>
-            {% if request.GET.q %}
-                <p class="text-center">
-                    No results matching "{{ request.GET.q }}". 
-                    <a href="{% url 'person_list' %}">Clear search</a>
-                </p>
-            {% else %}
-                <p class="text-center">
-                    Get started by <a href="{% url 'upload_resume' %}">uploading a resume</a>.
-                </p>
-            {% endif %}
+            <div class="empty-state">
+                <span class="material-symbols-outlined">badge</span>
+                <p class="empty-state-title">No personnel records found</p>
+                {% if current_search %}
+                    <p class="empty-state-text">
+                        No results matching "{{ current_search }}".
+                        <a href="{% url 'person_list' %}">Clear search</a>
+                    </p>
+                {% else %}
+                    <p class="empty-state-text">
+                        Get started by <a href="{% url 'upload_resume' %}">uploading a resume</a>.
+                    </p>
+                {% endif %}
+            </div>
         </div>
     </div>
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    // ---- Bulk selection + bulk delete (progressive enhancement) ----
+    // Per-row delete still works without JS via the shared delete modal.
+    var selectAll = document.getElementById('selectAll');
+    var rowBoxes = Array.prototype.slice.call(document.querySelectorAll('.row-select'));
+    var bulkBar = document.getElementById('bulkBar');
+    var bulkCount = document.getElementById('bulkCount');
+    var bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+    var bulkClearBtn = document.getElementById('bulkClearBtn');
+    if (!rowBoxes.length || !bulkBar) { return; }
+
+    function selected() { return rowBoxes.filter(function (b) { return b.checked; }); }
+    function refresh() {
+        var n = selected().length;
+        bulkCount.textContent = n + ' selected';
+        bulkBar.style.display = n ? 'flex' : 'none';
+        if (selectAll) {
+            selectAll.checked = n > 0 && n === rowBoxes.length;
+            selectAll.indeterminate = n > 0 && n < rowBoxes.length;
+        }
+    }
+    rowBoxes.forEach(function (b) { b.addEventListener('change', refresh); });
+    if (selectAll) {
+        selectAll.addEventListener('change', function () {
+            rowBoxes.forEach(function (b) { b.checked = selectAll.checked; });
+            refresh();
+        });
+    }
+    if (bulkClearBtn) {
+        bulkClearBtn.addEventListener('click', function () {
+            rowBoxes.forEach(function (b) { b.checked = false; });
+            refresh();
+        });
+    }
+
+    // CSRF from cookie (same approach as the shared delete modal).
+    function getCsrf() {
+        var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    if (bulkDeleteBtn) {
+        bulkDeleteBtn.addEventListener('click', function () {
+            var rows = selected();
+            if (!rows.length) { return; }
+            if (!window.confirm('Delete ' + rows.length + ' selected profile(s)? This cannot be undone.')) { return; }
+            bulkDeleteBtn.disabled = true;
+            var token = getCsrf();
+            // POST each delete URL; reload once all complete. Each endpoint is a
+            // normal Django DeleteView, so a plain POST performs the deletion.
+            Promise.all(rows.map(function (b) {
+                return fetch(b.value, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest' },
+                    body: new URLSearchParams({ csrfmiddlewaretoken: token })
+                });
+            })).then(function () {
+                window.location.reload();
+            }).catch(function () {
+                window.location.reload();
+            });
+        });
+    }
+})();
+</script>
 {% endblock %}

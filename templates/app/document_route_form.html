@@ -1,174 +1,110 @@
 {% extends 'base.html' %}
-{% load static %}
 
-{% block title %}Route Document for Approval{% endblock %}
+{% block title %}Route Document for Approval - OrgMatrix{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">
-                        <i class="fas fa-route mr-2"></i>{{ title }}
-                    </h3>
-                </div>
-                <div class="card-body">
-                    <!-- Document Information -->
-                    <div class="row mb-4">
-                        <div class="col-md-6">
-                            <div class="card bg-light">
-                                <div class="card-body">
-                                    <h5 class="card-title">Document Details</h5>
-                                    <p class="card-text">
-                                        <strong>Title:</strong> {{ document.title }}<br>
-                                        <strong>Type:</strong> {{ document.get_document_type_display }}<br>
-                                        <strong>Status:</strong> <span class="badge badge-info">{{ document.get_status_display }}</span><br>
-                                        <strong>Uploader:</strong> {{ document.uploader.name }}<br>
-                                        <strong>Created:</strong> {{ document.created_at|date:"M d, Y" }}
-                                    </p>
-                                    <a href="{% url 'document_detail' document.pk %}" class="btn btn-sm btn-outline-primary">
-                                        <i class="fas fa-eye mr-1"></i>View Document
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="card bg-light">
-                                <div class="card-body">
-                                    <h5 class="card-title">Quick Info</h5>
-                                    <p class="card-text">
-                                        {% if document.description %}
-                                            {{ document.description|truncatewords:20 }}
-                                        {% else %}
-                                            <em>No description provided</em>
-                                        {% endif %}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Routing Form -->
-                    <form method="post">
-                        {% csrf_token %}
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label for="{{ form.routing_type.id_for_label }}">
-                                        <i class="fas fa-sitemap mr-1"></i>Routing Type
-                                    </label>
-                                    {{ form.routing_type }}
-                                    {% if form.routing_type.help_text %}
-                                        <small class="form-text text-muted">{{ form.routing_type.help_text }}</small>
-                                    {% endif %}
-                                </div>
-
-                                <div class="form-group">
-                                    <label for="{{ form.priority.id_for_label }}">
-                                        <i class="fas fa-exclamation-circle mr-1"></i>Priority
-                                    </label>
-                                    {{ form.priority }}
-                                    {% if form.priority.help_text %}
-                                        <small class="form-text text-muted">{{ form.priority.help_text }}</small>
-                                    {% endif %}
-                                </div>
-
-                                <div class="form-group">
-                                    <label for="{{ form.days_to_complete.id_for_label }}">
-                                        <i class="fas fa-calendar-alt mr-1"></i>Days to Complete
-                                    </label>
-                                    {{ form.days_to_complete }}
-                                    {% if form.days_to_complete.help_text %}
-                                        <small class="form-text text-muted">{{ form.days_to_complete.help_text }}</small>
-                                    {% endif %}
-                                </div>
-                            </div>
-
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label for="{{ form.approvers.id_for_label }}">
-                                        <i class="fas fa-users mr-1"></i>Select Approvers
-                                    </label>
-                                    <div class="border rounded p-3" style="max-height: 200px; overflow-y: auto;">
-                                        {{ form.approvers }}
-                                    </div>
-                                    {% if form.approvers.help_text %}
-                                        <small class="form-text text-muted">{{ form.approvers.help_text }}</small>
-                                    {% endif %}
-                                    {% if form.approvers.errors %}
-                                        <div class="invalid-feedback d-block">
-                                            {{ form.approvers.errors }}
-                                        </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ form.comments.id_for_label }}">
-                                <i class="fas fa-comment mr-1"></i>Message to Approvers
-                            </label>
-                            {{ form.comments }}
-                            {% if form.comments.help_text %}
-                                <small class="form-text text-muted">{{ form.comments.help_text }}</small>
-                            {% endif %}
-                        </div>
-
-                        <!-- Action Buttons -->
-                        <div class="form-group mt-4">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-paper-plane mr-2"></i>Route for Approval
-                            </button>
-                            <a href="{% url 'document_detail' document.pk %}" class="btn btn-secondary ml-2">
-                                <i class="fas fa-times mr-2"></i>Cancel
-                            </a>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
+<div class="page-header-slim">
+    <div>
+        <h1 class="page-title">{{ title|default:"Route Document for Approval" }}</h1>
+        <p class="page-subtitle">
+            {{ document.title }}
+            <span class="badge-status is-review ms-2">{{ document.get_status_display }}</span>
+        </p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'document_detail' document.pk %}" class="btn btn-outline-secondary">
+            <span class="material-symbols-outlined me-1">arrow_back</span>Back to Document
+        </a>
     </div>
 </div>
 
+<form method="post">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="form-section">
+        <div class="form-section-title">
+            <span class="material-symbols-outlined">route</span>Routing Options
+        </div>
+        <div class="form-grid">
+            {% include 'partials/_field.html' with field=form.routing_type %}
+            {% include 'partials/_field.html' with field=form.priority %}
+            {% include 'partials/_field.html' with field=form.days_to_complete %}
+        </div>
+        {# Routing-type helper text, populated client-side. #}
+        <div class="alert alert-info mt-2" id="routingTypeInfo" style="display:none;"></div>
+    </div>
+
+    <div class="form-section">
+        <div class="form-section-title">
+            <span class="material-symbols-outlined">group</span>Approvers
+        </div>
+        <div class="form-grid">
+            <div class="col-12 mb-3 form-grid-full">
+                <label for="{{ form.approvers.id_for_label }}" class="form-label">
+                    {{ form.approvers.label }}{% if form.approvers.field.required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+                </label>
+                <div class="border rounded p-3" style="max-height: 200px; overflow-y: auto;
+                     border-color: var(--color-outline-variant) !important;
+                     background: var(--color-surface-container);">
+                    {{ form.approvers }}
+                </div>
+                {% if form.approvers.help_text %}
+                    <div class="form-text text-muted">{{ form.approvers.help_text }}</div>
+                {% endif %}
+                {% if form.approvers.errors %}
+                    <div class="invalid-feedback d-block">{{ form.approvers.errors }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <div class="form-section-title">
+            <span class="material-symbols-outlined">chat</span>Message to Approvers
+        </div>
+        <div class="form-grid">
+            {% include 'partials/_field.html' with field=form.comments %}
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2">
+        <a href="{% url 'document_detail' document.pk %}" class="btn btn-outline-secondary">
+            <span class="material-symbols-outlined me-1">close</span>Cancel
+        </a>
+        <button type="submit" class="btn btn-primary">
+            <span class="material-symbols-outlined me-1">send</span>Route for Approval
+        </button>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Add some interactivity for routing type selection
-    const routingTypeInputs = document.querySelectorAll('input[name="routing_type"]');
-    const infoDiv = document.createElement('div');
-    infoDiv.className = 'alert alert-info mt-2';
-    infoDiv.style.display = 'none';
-    
-    // Insert after the routing type field
-    const routingTypeField = document.querySelector('input[name="routing_type"]').closest('.form-group');
-    routingTypeField.appendChild(infoDiv);
-    
-    routingTypeInputs.forEach(input => {
-        input.addEventListener('change', function() {
-            if (this.value === 'series') {
-                infoDiv.innerHTML = '<i class="fas fa-info-circle mr-2"></i><strong>Series Routing:</strong> Approvers will review the document one after another in sequence.';
-                infoDiv.style.display = 'block';
-            } else if (this.value === 'parallel') {
-                infoDiv.innerHTML = '<i class="fas fa-info-circle mr-2"></i><strong>Parallel Routing:</strong> All selected approvers will receive the document simultaneously and can review it at the same time.';
-                infoDiv.style.display = 'block';
-            }
-        });
+document.addEventListener('DOMContentLoaded', function () {
+    var inputs = document.querySelectorAll('input[name="routing_type"]');
+    var info = document.getElementById('routingTypeInfo');
+    if (!inputs.length || !info) { return; }
+    function update(val) {
+        if (val === 'series') {
+            info.innerHTML = '<span class="material-symbols-outlined align-middle me-1">linear_scale</span>' +
+                '<strong>Series Routing:</strong> Approvers review the document one after another in sequence.';
+            info.style.display = 'block';
+        } else if (val === 'parallel') {
+            info.innerHTML = '<span class="material-symbols-outlined align-middle me-1">call_split</span>' +
+                '<strong>Parallel Routing:</strong> All selected approvers receive the document at the same time.';
+            info.style.display = 'block';
+        } else {
+            info.style.display = 'none';
+        }
+    }
+    inputs.forEach(function (input) {
+        input.addEventListener('change', function () { update(this.value); });
+        if (input.checked) { update(input.value); }
     });
 });
 </script>
-
-<style>
-.form-check-input {
-    margin-right: 0.5rem;
-}
-
-.border {
-    border: 1px solid #dee2e6 !important;
-}
-
-.bg-light {
-    background-color: #f8f9fa !important;
-}
-</style>
 {% endblock %}

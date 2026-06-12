@@ -16,12 +16,107 @@
         <div class="mb-3"><strong>Project:</strong> <a href="{% url 'project_detail' deliverable.project.id %}">{{ deliverable.project.title }}</a></div>
         <div class="mb-3"><strong>Description:</strong><p class="mt-1 mb-0">{{ deliverable.description|linebreaksbr|default:"No description provided." }}</p></div>
         <div class="mb-3"><strong>Due Date:</strong> {{ deliverable.due_date|date:"F j, Y" }}</div>
-        <div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
             <strong>Status:</strong>
-            {% if deliverable.delivered %}<span class="badge bg-success">Delivered</span>
-            {% elif deliverable.is_overdue %}<span class="badge bg-danger">Overdue</span>
-            {% else %}<span class="badge bg-secondary">Pending</span>{% endif %}
+            {# Progressive enhancement: the form POSTs to deliverable_toggle. With JS the select
+               drives an in-place fetch update of the badge; without JS the native control plus
+               the "Save" fallback button perform a full-page POST that re-renders this page. #}
+            <form id="deliverableToggleForm"
+                  method="post"
+                  action="{% url 'deliverable_toggle' deliverable.id %}"
+                  data-overdue="{% if deliverable.is_overdue %}1{% else %}0{% endif %}"
+                  class="d-inline-flex align-items-center gap-2 mb-0">
+                {% csrf_token %}
+                <span id="deliverableStatusBadge"
+                      class="badge-status
+                      {% if deliverable.delivered %}is-done
+                      {% elif deliverable.is_overdue %}is-blocked
+                      {% else %}is-pending{% endif %}">
+                    {% if deliverable.delivered %}Delivered{% elif deliverable.is_overdue %}Overdue{% else %}Pending{% endif %}
+                </span>
+                <select name="status" id="deliverableStatusSelect" class="form-select form-select-sm" style="width:auto;" aria-label="Update deliverable status">
+                    <option value="pending" {% if not deliverable.delivered %}selected{% endif %}>Pending</option>
+                    <option value="delivered" {% if deliverable.delivered %}selected{% endif %}>Delivered</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary" id="deliverableStatusSave">Save</button>
+            </form>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var form = document.getElementById('deliverableToggleForm');
+    if (!form) { return; }
+    var select = document.getElementById('deliverableStatusSelect');
+    var badge = document.getElementById('deliverableStatusBadge');
+    var saveBtn = document.getElementById('deliverableStatusSave');
+    var isOverdue = form.getAttribute('data-overdue') === '1';
+
+    // JS available: the select drives updates, so hide the no-JS Save fallback.
+    if (saveBtn) { saveBtn.classList.add('d-none'); }
+
+    function getCsrfToken() {
+        var name = 'csrftoken';
+        if (document.cookie) {
+            var cookies = document.cookie.split(';');
+            for (var i = 0; i < cookies.length; i++) {
+                var c = cookies[i].trim();
+                if (c.indexOf(name + '=') === 0) {
+                    return decodeURIComponent(c.substring(name.length + 1));
+                }
+            }
+        }
+        var input = form.querySelector('input[name="csrfmiddlewaretoken"]');
+        return input ? input.value : '';
+    }
+
+    function render(status) {
+        var delivered = (status === 'delivered');
+        if (delivered) {
+            badge.className = 'badge-status is-done';
+            badge.textContent = 'Delivered';
+        } else {
+            badge.className = 'badge-status ' + (isOverdue ? 'is-blocked' : 'is-pending');
+            badge.textContent = isOverdue ? 'Overdue' : 'Pending';
+        }
+    }
+
+    select.addEventListener('change', function () {
+        var newStatus = select.value;
+        var body = new URLSearchParams();
+        body.append('status', newStatus);
+        select.disabled = true;
+        fetch(form.action, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': getCsrfToken(),
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: body.toString()
+        })
+        .then(function (resp) {
+            if (!resp.ok) { throw new Error('Request failed'); }
+            return resp.json();
+        })
+        .then(function (data) {
+            if (data && data.ok) {
+                render(data.status || newStatus);
+            } else {
+                throw new Error('Toggle failed');
+            }
+        })
+        .catch(function () {
+            // Fall back to a full-page POST so the change still persists.
+            form.submit();
+        })
+        .finally(function () {
+            select.disabled = false;
+        });
+    });
+})();
+</script>
 {% endblock %}

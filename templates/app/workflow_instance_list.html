@@ -3,117 +3,47 @@
 
 {% block title %}Workflow Instances - OrgMatrix{% endblock %}
 
-{% block page_title %}Workflow Instances{% endblock %}
-
-{% block extra_css %}
-<style>
-    .instance-card {
-        border-left: 4px solid #6c757d;
-        margin-bottom: 1rem;
-        transition: all 0.3s ease;
-    }
-    
-    .instance-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-    }
-    
-    .instance-pending {
-        border-left-color: #ffc107;
-    }
-    
-    .instance-in_progress {
-        border-left-color: #007bff;
-    }
-    
-    .instance-completed {
-        border-left-color: #28a745;
-    }
-    
-    .instance-rejected {
-        border-left-color: #dc3545;
-    }
-    
-    .instance-cancelled {
-        border-left-color: #6c757d;
-    }
-    
-    .filters-card {
-        background-color: #f8f9fa;
-        border: 1px solid #dee2e6;
-        border-radius: 0.5rem;
-        padding: 1.5rem;
-        margin-bottom: 2rem;
-    }
-    
-    .priority-badge {
-        font-size: 0.75rem;
-        padding: 0.25rem 0.5rem;
-    }
-    
-    .empty-state {
-        text-align: center;
-        padding: 3rem;
-        color: #6c757d;
-    }
-    
-    .progress-indicator {
-        height: 4px;
-        background-color: #e9ecef;
-        border-radius: 2px;
-        overflow: hidden;
-        margin-top: 0.5rem;
-    }
-    
-    .progress-bar {
-        height: 100%;
-        transition: width 0.3s ease;
-    }
-</style>
-{% endblock %}
+{% block page_title %}{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>Workflow Instances</h2>
+    <div class="page-header-slim">
         <div>
-            <a href="{% url 'workflow_dashboard' %}" class="btn btn-info mr-2">
-                <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
+            <h1 class="page-title">Workflow Instances</h1>
+            <p class="page-subtitle">{{ instances|length }} shown</p>
+        </div>
+        <div class="page-header-actions">
+            <a href="{% url 'workflow_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+                <span class="material-symbols-outlined">monitoring</span> Dashboard
             </a>
-            <a href="{% url 'workflow_list' %}" class="btn btn-outline-primary">
-                <i class="fas fa-sitemap mr-2"></i>Manage Workflows
+            <a href="{% url 'workflow_list' %}" class="btn btn-outline-primary btn-sm">
+                <span class="material-symbols-outlined">lan</span> Manage Workflows
             </a>
         </div>
     </div>
 
     <!-- Filters -->
-    <div class="filters-card">
-        <h6 class="mb-3"><i class="fas fa-filter mr-2"></i>Filter Instances</h6>
-        <form method="get" class="row">
-            <div class="col-md-3">
-                <select name="status" class="form-control form-control-sm">
-                    <option value="">All Statuses</option>
-                    {% for value, display in status_choices %}
-                        <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ display }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3">
-                <select name="priority" class="form-control form-control-sm">
-                    <option value="">All Priorities</option>
-                    {% for value, display in priority_choices %}
-                        <option value="{{ value }}" {% if current_priority == value %}selected{% endif %}>{{ display }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3">
-                <button type="submit" class="btn btn-sm btn-primary">
-                    <i class="fas fa-search mr-1"></i>Filter
-                </button>
-                <a href="{% url 'workflow_instance_list' %}" class="btn btn-sm btn-outline-secondary ml-2">
-                    <i class="fas fa-times mr-1"></i>Clear
-                </a>
-            </div>
+    <div class="toolbar">
+        <form method="get">
+            <select name="status" class="form-select form-select-sm toolbar-search">
+                <option value="">All Statuses</option>
+                {% for value, display in status_choices %}
+                    <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ display }}</option>
+                {% endfor %}
+            </select>
+            <select name="priority" class="form-select form-select-sm toolbar-search">
+                <option value="">All Priorities</option>
+                {% for value, display in priority_choices %}
+                    <option value="{{ value }}" {% if current_priority == value %}selected{% endif %}>{{ display }}</option>
+                {% endfor %}
+            </select>
+            <span class="toolbar-spacer"></span>
+            <button type="submit" class="btn btn-sm btn-primary">
+                <span class="material-symbols-outlined">filter_alt</span> Filter
+            </button>
+            <a href="{% url 'workflow_instance_list' %}" class="btn btn-sm btn-outline-secondary">
+                <span class="material-symbols-outlined">close</span> Clear
+            </a>
         </form>
     </div>
 
@@ -121,10 +51,15 @@
         <div class="row">
             {% for instance in instances %}
             <div class="col-md-6 col-lg-4 mb-3">
-                <div class="card instance-card instance-{{ instance.status }}">
+                <div class="card instance-card instance-{{ instance.status }} h-100">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h6 class="mb-0">{{ instance.document.title|truncatechars:30 }}</h6>
-                        <span class="badge badge-{% if instance.status == 'completed' %}success{% elif instance.status == 'rejected' %}danger{% elif instance.status == 'cancelled' %}secondary{% else %}warning{% endif %}">
+                        <span class="badge-status
+                            {% if instance.status == 'completed' %}is-done
+                            {% elif instance.status == 'rejected' %}is-blocked
+                            {% elif instance.status == 'cancelled' %}is-cancelled
+                            {% elif instance.status == 'in_progress' %}is-progress
+                            {% else %}is-pending{% endif %}">
                             {{ instance.get_status_display }}
                         </span>
                     </div>
@@ -133,19 +68,22 @@
                             <small class="text-muted">Workflow:</small><br>
                             <strong>{{ instance.workflow.name }}</strong>
                         </div>
-                        
+
                         <div class="mb-2">
                             <small class="text-muted">Initiated by:</small><br>
                             <small>{{ instance.initiated_by.name }}</small>
                         </div>
-                        
+
                         <div class="mb-2">
                             <small class="text-muted">Priority:</small>
-                            <span class="badge priority-badge badge-{% if instance.priority == 'urgent' %}warning{% elif instance.priority == 'high' %}danger{% else %}secondary{% endif %}">
+                            <span class="badge-status
+                                {% if instance.priority == 'urgent' %}is-review
+                                {% elif instance.priority == 'high' %}is-blocked
+                                {% else %}is-pending{% endif %}">
                                 {{ instance.get_priority_display }}
                             </span>
                         </div>
-                        
+
                         <div class="mb-3">
                             <small class="text-muted">Started:</small><br>
                             <small>{{ instance.initiated_at|date:"M j, Y g:i A" }}</small>
@@ -154,65 +92,69 @@
                                 <small>{{ instance.completed_at|date:"M j, Y g:i A" }}</small>
                             {% endif %}
                         </div>
-                        
+
                         <!-- Progress Indicator -->
                         {% if instance.status != 'completed' and instance.status != 'rejected' and instance.status != 'cancelled' %}
                         <div class="progress-indicator">
-                            <div class="progress-bar bg-{% if instance.status == 'in_progress' %}primary{% else %}warning{% endif %}" 
+                            <div class="progress-bar bg-{% if instance.status == 'in_progress' %}primary{% else %}warning{% endif %}"
                                  style="width: {% if instance.status == 'in_progress' %}60{% else %}20{% endif %}%;">
                             </div>
                         </div>
                         <small class="text-muted">Progress: {% if instance.status == 'in_progress' %}In Progress{% else %}Starting{% endif %}</small>
                         {% endif %}
-                        
+
                         <div class="mt-3">
                             <a href="{% url 'workflow_instance_detail' instance.pk %}" class="btn btn-sm btn-outline-primary">
-                                <i class="fas fa-eye mr-1"></i>View Details
+                                <span class="material-symbols-outlined">visibility</span> View Details
                             </a>
                         </div>
                     </div>
                     <div class="card-footer">
                         <small class="text-muted">
-                            <i class="fas fa-file-alt mr-1"></i>{{ instance.document.get_document_type_display }}
+                            <span class="material-symbols-outlined align-middle" style="font-size:16px;">description</span>
+                            {{ instance.document.get_document_type_display }}
                         </small>
                     </div>
                 </div>
             </div>
             {% endfor %}
         </div>
-        
-        <!-- Pagination -->
-        {% if is_paginated %}
-        <nav aria-label="Instance pagination">
-            <ul class="pagination justify-content-center">
-                {% if page_obj.has_previous %}
-                    <li class="page-item">
-                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}{% if current_priority %}&priority={{ current_priority }}{% endif %}">Previous</a>
-                    </li>
-                {% endif %}
-                
-                <li class="page-item active">
-                    <span class="page-link">{{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-                </li>
-                
-                {% if page_obj.has_next %}
-                    <li class="page-item">
-                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}{% if current_priority %}&priority={{ current_priority }}{% endif %}">Next</a>
-                    </li>
-                {% endif %}
-            </ul>
-        </nav>
-        {% endif %}
-        
+
+        {% include 'partials/_pagination.html' with page_obj=page_obj %}
+
     {% else %}
         <div class="empty-state">
-            <i class="fas fa-clipboard-list fa-3x mb-3"></i>
-            <h5>No Workflow Instances</h5>
-            <p>No workflow instances match your current filters. Try adjusting your search criteria or start a new workflow.</p>
-            <a href="{% url 'document_list' %}" class="btn btn-primary">
-                <i class="fas fa-file-upload mr-2"></i>Upload Document to Route
+            <span class="material-symbols-outlined">assignment</span>
+            <p class="empty-state-title">No Workflow Instances</p>
+            <p class="empty-state-text">No workflow instances match your current filters. Try adjusting your search criteria or start a new workflow.</p>
+            <a href="{% url 'document_list' %}" class="btn btn-primary mt-2">
+                <span class="material-symbols-outlined">upload_file</span> Upload Document to Route
             </a>
         </div>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .instance-card {
+        border-left: 4px solid var(--color-outline);
+        transition: box-shadow 0.2s ease;
+    }
+    .instance-card:hover { box-shadow: 0 4px 10px rgba(0,0,0,0.18); }
+    .instance-pending     { border-left-color: var(--color-outline); }
+    .instance-in_progress { border-left-color: var(--color-primary); }
+    .instance-completed   { border-left-color: var(--color-primary); }
+    .instance-rejected    { border-left-color: var(--color-error); }
+    .instance-cancelled   { border-left-color: var(--color-outline-variant); }
+
+    .progress-indicator {
+        height: 4px;
+        background-color: var(--color-surface-container-high);
+        border-radius: 2px;
+        overflow: hidden;
+        margin-top: 0.5rem;
+    }
+    .progress-indicator .progress-bar { height: 100%; transition: width 0.3s ease; }
+</style>
 {% endblock %}

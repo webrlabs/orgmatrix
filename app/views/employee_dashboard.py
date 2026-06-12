@@ -7,10 +7,16 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
+from django.http import JsonResponse
 from django.utils import timezone
 
 from ..models import Person, TaskAssignment, ApprovalTask
 from ..forms import WorkLogForm
+
+
+def _is_xhr(request):
+    """True when the request was issued via XMLHttpRequest (fetch with the header)."""
+    return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
 
 @login_required
 def employee_dashboard(request, pk):
@@ -142,20 +148,80 @@ def employee_dashboard(request, pk):
 
 @login_required
 def log_work_hours(request, pk):
-    """View for logging work hours"""
+    """
+    View for logging work hours.
+
+    Progressive enhancement: when called via XHR (X-Requested-With header), the
+    same form is processed but the response is JSON carrying enough updated
+    totals to refresh a progress bar in place. Normal requests keep the existing
+    full-page redirect / render behavior.
+    """
     person = get_object_or_404(Person, pk=pk)
-    
+    is_xhr = _is_xhr(request)
+
     if request.method == 'POST':
         form = WorkLogForm(request.POST, person=person)
         if form.is_valid():
             work_log = form.save()
+            assignment = work_log.task_assignment
+
+            if is_xhr:
+                # Per-assignment updated totals (for the affected task's bar).
+                assignment_worked = float(
+                    assignment.work_logs.aggregate(Sum('hours_worked'))['hours_worked__sum'] or 0
+                )
+                assignment_allocated = assignment.hours_allocated or 0
+
+                # Person-wide rollup across all of this person's assignments.
+                person_assignments = TaskAssignment.objects.filter(person=person)
+                total_allocated = 0
+                total_worked = 0.0
+                for a in person_assignments:
+                    total_allocated += a.hours_allocated or 0
+                    total_worked += float(
+                        a.work_logs.aggregate(Sum('hours_worked'))['hours_worked__sum'] or 0
+                    )
+
+                def _pct(worked, allocated):
+                    return round((worked / allocated) * 100, 1) if allocated else 0.0
+
+                return JsonResponse({
+                    'ok': True,
+                    'message': 'Work hours logged successfully.',
+                    'work_log': {
+                        'id': work_log.id,
+                        'date': work_log.date.isoformat(),
+                        'hours_worked': float(work_log.hours_worked),
+                        'notes': work_log.notes,
+                    },
+                    'assignment': {
+                        'id': assignment.id,
+                        'task_id': assignment.task_id,
+                        'task_title': assignment.task.title,
+                        'hours_allocated': assignment_allocated,
+                        'hours_worked': assignment_worked,
+                        'percent': _pct(assignment_worked, assignment_allocated),
+                    },
+                    'totals': {
+                        'total_hours_allocated': total_allocated,
+                        'total_hours_worked': total_worked,
+                        'percent': _pct(total_worked, total_allocated),
+                    },
+                })
+
             messages.success(request, 'Work hours logged successfully.')
             return redirect('employee_dashboard', pk=person.pk)
         else:
+            if is_xhr:
+                return JsonResponse({
+                    'ok': False,
+                    'errors': form.errors,
+                    'message': 'Error logging work hours. Please check the form.',
+                }, status=400)
             messages.error(request, 'Error logging work hours. Please check the form.')
     else:
         form = WorkLogForm(person=person)
-    
+
     return render(request, 'app/log_work_hours.html', {
         'form': form,
         'person': person

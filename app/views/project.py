@@ -18,20 +18,69 @@ class ProjectListView(LoginRequiredMixin, ListView):
     template_name = 'app/project_list.html'
     context_object_name = 'projects'
     paginate_by = 10
-    
+
+    # Whitelist of safe sortable fields. Keys appear in the ?sort= querystring;
+    # values are the real model fields. A leading '-' flips to descending. The
+    # Project model has no status field, so a project-status filter is omitted
+    # (no schema changes); date-range filters below use the real start_date.
+    SORT_FIELDS = {
+        'title': 'title',
+        'start': 'start_date',
+        'end': 'end_date',
+        'created': 'created_at',
+        'updated': 'updated_at',
+    }
+    DEFAULT_SORT = '-created'
+
     def get_queryset(self):
         query = self.request.GET.get('q', '')
-        queryset = Project.objects.all().order_by('-created_at')
-        
+        queryset = Project.objects.all()
+
         if query:
             # Using _required_skills instead of required_skills because required_skills is a property
             queryset = queryset.filter(
-                Q(title__icontains=query) | 
-                Q(description__icontains=query) | 
+                Q(title__icontains=query) |
+                Q(description__icontains=query) |
                 Q(_required_skills__icontains=query)  # Use _required_skills and string contains search
             )
-            
-        return queryset
+
+        # Optional date-range filter on the project's start_date (backed fields).
+        start_from = self.request.GET.get('start_from', '')
+        if start_from:
+            queryset = queryset.filter(start_date__gte=start_from)
+        start_to = self.request.GET.get('start_to', '')
+        if start_to:
+            queryset = queryset.filter(start_date__lte=start_to)
+        self._current_start_from = start_from
+        self._current_start_to = start_to
+
+        # Sorting: validate against the whitelist, honoring an optional '-'
+        # prefix for descending order. Fall back to the default ordering.
+        sort = self.request.GET.get('sort', '') or self.DEFAULT_SORT
+        descending = sort.startswith('-')
+        sort_key = sort[1:] if descending else sort
+        model_field = self.SORT_FIELDS.get(sort_key)
+        if model_field:
+            order_by = ('-' if descending else '') + model_field
+        else:
+            # Unknown/unsafe sort value: fall back to the default.
+            default = self.DEFAULT_SORT
+            default_desc = default.startswith('-')
+            default_field = self.SORT_FIELDS[default[1:] if default_desc else default]
+            order_by = ('-' if default_desc else '') + default_field
+            sort = default
+        self._current_sort = sort
+
+        return queryset.order_by(order_by)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['current_search'] = self.request.GET.get('q', '')
+        context['current_sort'] = getattr(self, '_current_sort', self.DEFAULT_SORT)
+        context['sort_fields'] = list(self.SORT_FIELDS.keys())
+        context['current_start_from'] = getattr(self, '_current_start_from', '')
+        context['current_start_to'] = getattr(self, '_current_start_to', '')
+        return context
 
 class ProjectCreateView(LoginRequiredMixin, CreateView):
     """View for creating a new project"""

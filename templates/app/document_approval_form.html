@@ -2,139 +2,88 @@
 
 {% block title %}{{ title }} - OrgMatrix{% endblock %}
 
-{% block page_title %}{{ title }}{% endblock %}
-
-{% block extra_css %}
-<style>
-    .document-info {
-        background-color: #f8f9fa;
-        padding: 1rem;
-        border-radius: 0.25rem;
-        margin-bottom: 1rem;
-    }
-    
-    .document-title {
-        font-weight: 600;
-        margin-bottom: 0.5rem;
-    }
-    
-    .document-meta {
-        color: #6c757d;
-        font-size: 0.9rem;
-    }
-    
-    .status-badge {
-        font-size: 0.8rem;
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.25rem;
-    }
-    
-    .status-draft { background-color: #e2e3e5; color: #41464b; }
-    .status-pending { background-color: #fff3cd; color: #856404; }
-    .status-approved { background-color: #d4edda; color: #155724; }
-    .status-rejected { background-color: #f8d7da; color: #721c24; }
-    .status-archived { background-color: #d3d3d3; color: #333333; }
-</style>
-{% endblock %}
-
 {% block content %}
+<div class="page-header-slim">
+    <div>
+        <h1 class="page-title">{{ title }}</h1>
+        <p class="page-subtitle">
+            {{ document.title }}
+            <span class="badge-status
+                {% if document.status == 'draft' %}is-pending
+                {% elif document.status == 'pending_approval' %}is-review
+                {% elif document.status == 'approved' %}is-done
+                {% elif document.status == 'rejected' %}is-blocked
+                {% elif document.status == 'archived' %}is-cancelled
+                {% else %}is-pending{% endif %} ms-2">{{ document.get_status_display }}</span>
+        </p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'document_detail' document.id %}" class="btn btn-outline-secondary">
+            <span class="material-symbols-outlined me-1">arrow_back</span>Back to Document
+        </a>
+    </div>
+</div>
+
 <div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-body">
-                <!-- Document Information -->
-                <div class="document-info">
-                    <div class="d-flex justify-content-between">
-                        <h5 class="document-title">{{ document.title }}</h5>
-                        <span class="status-badge status-{{ document.status }}">{{ document.get_status_display }}</span>
-                    </div>
-                    
-                    <div class="document-meta">
-                        <div><strong>Type:</strong> {{ document.get_document_type_display }}</div>
-                        <div><strong>Uploaded by:</strong> {{ document.uploader.name }}</div>
-                        <div><strong>Date:</strong> {{ document.created_at|date:"F j, Y" }}</div>
-                        
-                        {% if document.project %}
-                            <div><strong>Project:</strong> {{ document.project.title }}</div>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="mt-3">
-                        <a href="{% url 'document_detail' document.id %}" class="btn btn-sm btn-outline-secondary">
-                            View Document Details
-                        </a>
-                        <a href="{% url 'document_download' document.id %}" class="btn btn-sm btn-outline-primary">
-                            Download File
-                        </a>
-                    </div>
+    <div class="col-lg-8">
+        <form method="post">
+            {% csrf_token %}
+
+            {% if form.errors %}
+                <div class="alert alert-danger">
+                    <strong>Please correct the following errors:</strong>
+                    <ul class="mb-0 mt-2">
+                        {% for field in form %}{% for error in field.errors %}
+                            <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                        {% endfor %}{% endfor %}
+                        {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
                 </div>
-                
-                <!-- Approval Form -->
-                <form method="post">
-                    {% csrf_token %}
-                    
-                    <!-- Form errors -->
-                    {% if form.errors %}
-                        <div class="alert alert-danger">
-                            <h5>Please correct the following errors:</h5>
-                            <ul>
-                                {% for field in form %}
-                                    {% for error in field.errors %}
-                                        <li><strong>{{ field.label }}:</strong> {{ error }}</li>
-                                    {% endfor %}
-                                {% endfor %}
-                                {% for error in form.non_field_errors %}
-                                    <li>{{ error }}</li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                    {% endif %}
-                    
-                    {% if action == 'approve' %}
-                        <div class="alert alert-success">
-                            <h5>Approve Document</h5>
-                            <p>You are about to approve this document. This will mark the document as approved and notify the requester.</p>
-                        </div>
-                    {% elif action == 'reject' %}
-                        <div class="alert alert-danger">
-                            <h5>Reject Document</h5>
-                            <p>You are about to reject this document. This will mark the document as rejected and notify the requester.</p>
-                        </div>
-                    {% else %}
-                        <div class="alert alert-info">
-                            <h5>Request Approval</h5>
-                            <p>Submit this document for approval. This will notify appropriate personnel to review the document.</p>
-                        </div>
-                    {% endif %}
-                    
-                    <div class="mb-3">
-                        <label for="{{ form.comments.id_for_label }}" class="form-label">
-                            {% if action == 'approve' or action == 'reject' %}
-                                Review Comments
-                            {% else %}
-                                Reason for Approval Request
-                            {% endif %}
-                        </label>
-                        {{ form.comments }}
-                        {% if form.comments.help_text %}
-                            <div class="form-text">{{ form.comments.help_text }}</div>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="d-grid gap-2 d-flex justify-content-end">
-                        <a href="{% url 'document_detail' document.id %}" class="btn btn-outline-secondary me-md-2">Cancel</a>
-                        
-                        {% if action == 'approve' %}
-                            <button type="submit" class="btn btn-success">Approve Document</button>
-                        {% elif action == 'reject' %}
-                            <button type="submit" class="btn btn-danger">Reject Document</button>
-                        {% else %}
-                            <button type="submit" class="btn btn-primary">Submit for Approval</button>
-                        {% endif %}
-                    </div>
-                </form>
+            {% endif %}
+
+            {% if action == 'approve' %}
+                <div class="alert alert-success">
+                    <strong>Approve Document.</strong> This will mark the document as approved and notify the requester.
+                </div>
+            {% elif action == 'reject' %}
+                <div class="alert alert-danger">
+                    <strong>Reject Document.</strong> This will mark the document as rejected and notify the requester.
+                </div>
+            {% else %}
+                <div class="alert alert-info">
+                    <strong>Request Approval.</strong> Submit this document for approval to notify the appropriate reviewers.
+                </div>
+            {% endif %}
+
+            <div class="form-section">
+                <div class="form-section-title">
+                    <span class="material-symbols-outlined">rate_review</span>
+                    {% if action == 'approve' or action == 'reject' %}Review Comments{% else %}Approval Request{% endif %}
+                </div>
+                <div class="form-grid">
+                    {% include 'partials/_field.html' with field=form.comments %}
+                </div>
             </div>
-        </div>
+
+            <div class="d-flex justify-content-end gap-2">
+                <a href="{% url 'document_detail' document.id %}" class="btn btn-outline-secondary">
+                    <span class="material-symbols-outlined me-1">close</span>Cancel
+                </a>
+                {% if action == 'approve' %}
+                    <button type="submit" class="btn btn-success">
+                        <span class="material-symbols-outlined me-1">check_circle</span>Approve Document
+                    </button>
+                {% elif action == 'reject' %}
+                    <button type="submit" class="btn btn-danger">
+                        <span class="material-symbols-outlined me-1">cancel</span>Reject Document
+                    </button>
+                {% else %}
+                    <button type="submit" class="btn btn-primary">
+                        <span class="material-symbols-outlined me-1">how_to_reg</span>Submit for Approval
+                    </button>
+                {% endif %}
+            </div>
+        </form>
     </div>
 </div>
 {% endblock %}

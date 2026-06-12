@@ -3,6 +3,7 @@ from django.views.generic import (
     ListView, DetailView, CreateView, UpdateView, DeleteView, View
 )
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.contrib.auth.decorators import login_required
 from django.urls import reverse
 from django.shortcuts import redirect, get_object_or_404
 from django.contrib import messages
@@ -12,6 +13,7 @@ from ..models import DocumentWorkflow, WorkflowStep, DocumentWorkflowInstance
 from ..enhanced_workflow_forms import (
     AIActionStepForm, ApprovalStepForm, ConditionalStepForm, NotificationStepForm
 )
+from .base import get_person_for_user
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +44,57 @@ class EnhancedWorkflowTemplateListView(LoginRequiredMixin, ListView):
         return DocumentWorkflow.objects.filter(
             is_template=True
         ).order_by('name')
+
+
+# Fields copied verbatim from a template step onto the cloned step. The new
+# step's `workflow` FK and `pk` are set separately during the copy.
+_STEP_CLONE_FIELDS = (
+    'name', 'description', 'step_order', 'step_type', 'is_required',
+    'days_to_complete', 'auto_escalate', 'escalation_days', 'parallel_group',
+    'assignee', 'notification_recipients', 'notification_subject',
+    'notification_message', 'ai_prompt', 'ai_system_prompt',
+    'ai_context_mapping', 'ai_max_tokens', 'ai_temperature',
+    'upload_file_types', 'upload_required', 'condition_logic',
+)
+
+
+@login_required
+def workflow_template_use(request, pk):
+    """Instantiate a reusable workflow template into a new editable workflow.
+
+    Deep-copies the template DocumentWorkflow and all of its WorkflowSteps into
+    a fresh, non-template workflow owned by the current user, then redirects to
+    the builder for the new workflow. This backs the "Use Template" / "Clone"
+    actions on the template list. An optional ?name= overrides the new name.
+    """
+    template = get_object_or_404(DocumentWorkflow, pk=pk, is_template=True)
+    person = get_person_for_user(request.user)
+
+    new_name = (request.POST.get('name') or request.GET.get('name') or '').strip()
+    if not new_name:
+        new_name = f"{template.name} (Copy)"
+
+    with transaction.atomic():
+        new_workflow = DocumentWorkflow.objects.create(
+            name=new_name,
+            description=template.description,
+            workflow_type=template.workflow_type,
+            is_active=True,
+            is_template=False,
+            created_by=person,
+        )
+
+        for step in template.steps.all().order_by('step_order'):
+            WorkflowStep.objects.create(
+                workflow=new_workflow,
+                **{field: getattr(step, field) for field in _STEP_CLONE_FIELDS},
+            )
+
+    messages.success(
+        request,
+        f'Created workflow "{new_workflow.name}" from template "{template.name}".'
+    )
+    return redirect('enhanced_workflow_builder', pk=new_workflow.pk)
 
 
 def workflow_builder_entry(request):

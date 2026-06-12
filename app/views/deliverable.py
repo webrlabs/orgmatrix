@@ -5,11 +5,44 @@ Deliverable related views for the OrgMatrix application.
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, UpdateView, DeleteView, DetailView
 
 from ..models import Deliverable, Project
 from ..forms import DeliverableForm
+
+
+@login_required
+@require_POST
+def deliverable_toggle(request, pk):
+    """
+    Advance / set a deliverable's status.
+
+    The Deliverable model has no dedicated status column (only a ``delivered``
+    boolean), and no schema changes are permitted, so this toggles ``delivered``
+    and returns a human-readable status string derived from it.
+
+    POST-only, login-required. Returns JsonResponse {ok, status} so the
+    detail/list page can update the badge in place. An optional POST 'status'
+    of 'delivered'/'pending' (or 'done'/'open') sets an explicit value instead
+    of toggling.
+    """
+    deliverable = get_object_or_404(Deliverable, pk=pk)
+
+    requested = (request.POST.get('status') or '').strip().lower()
+    if requested in ('delivered', 'done', 'complete', 'completed'):
+        deliverable.delivered = True
+    elif requested in ('pending', 'open', 'not_delivered', 'in_progress'):
+        deliverable.delivered = False
+    else:
+        deliverable.delivered = not deliverable.delivered
+
+    deliverable.save(update_fields=['delivered', 'updated_at'])
+    status = 'delivered' if deliverable.delivered else 'pending'
+    return JsonResponse({'ok': True, 'status': status, 'delivered': deliverable.delivered})
 
 # Deliverable Management Views
 class DeliverableCreateView(LoginRequiredMixin, CreateView):

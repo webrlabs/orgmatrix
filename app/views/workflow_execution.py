@@ -6,48 +6,47 @@ from django.contrib import messages
 from django.db import transaction
 from django.utils import timezone
 
-from ..models import DocumentWorkflow, Document, Person
-from ..enhanced_workflow_models import EnhancedWorkflowExecution, AIActionResult
+from ..models import DocumentWorkflow, Document, Person, DocumentWorkflowInstance
+from ..enhanced_workflow_models import AIActionResult
 from ..workflow_engine import WorkflowExecutionEngine
 
 logger = logging.getLogger(__name__)
 
 
 class WorkflowExecutionListView(LoginRequiredMixin, ListView):
-    """View for listing workflow executions"""
-    model = EnhancedWorkflowExecution
+    """View for listing workflow runs (executions).
+
+    A run is a DocumentWorkflowInstance that the engine has started
+    (``started_at`` is set); instances that have never been executed are shown
+    on the instance list, not here.
+    """
+    model = DocumentWorkflowInstance
     template_name = 'app/workflow_execution_list.html'
     context_object_name = 'executions'
     paginate_by = 20
 
     def get_queryset(self):
-        """Return executions filtered by user or status"""
-        queryset = EnhancedWorkflowExecution.objects.all()
+        """Return started runs filtered by user or status"""
+        queryset = DocumentWorkflowInstance.objects.filter(started_at__isnull=False)
 
         workflow_id = self.request.GET.get('workflow')
         status = self.request.GET.get('status')
         user_id = self.request.GET.get('user')
 
         if workflow_id:
-            queryset = queryset.filter(
-                workflow_instance__workflow_id=workflow_id
-            )
+            queryset = queryset.filter(workflow_id=workflow_id)
 
         if status:
             queryset = queryset.filter(status=status)
 
         if user_id:
-            queryset = queryset.filter(
-                workflow_instance__initiated_by__user_id=user_id
-            )
+            queryset = queryset.filter(initiated_by__user_id=user_id)
 
         # Filter by current user if not staff
         if not self.request.user.is_staff:
             person = Person.objects.filter(user=self.request.user).first()
             if person:
-                queryset = queryset.filter(
-                    workflow_instance__initiated_by=person
-                )
+                queryset = queryset.filter(initiated_by=person)
 
         return queryset.order_by('-started_at')
 
@@ -73,8 +72,8 @@ class WorkflowExecutionListView(LoginRequiredMixin, ListView):
 
 
 class WorkflowExecutionDetailView(LoginRequiredMixin, DetailView):
-    """View for viewing workflow execution details"""
-    model = EnhancedWorkflowExecution
+    """View for viewing workflow run (execution) details"""
+    model = DocumentWorkflowInstance
     template_name = 'app/workflow_execution_detail.html'
     context_object_name = 'execution'
 
@@ -83,7 +82,7 @@ class WorkflowExecutionDetailView(LoginRequiredMixin, DetailView):
 
         context['step_logs'] = self.object.step_execution_logs.all().order_by('step_order')
 
-        # Auto-refresh the page while the execution is running
+        # Auto-refresh the page while the run is running
         context['auto_refresh'] = self.object.status == 'running'
 
         # Add AI results for steps that have them
@@ -95,8 +94,8 @@ class WorkflowExecutionDetailView(LoginRequiredMixin, DetailView):
             except AIActionResult.DoesNotExist:
                 pass
 
-        context['workflow'] = self.object.workflow_instance.workflow
-        context['document'] = self.object.workflow_instance.document
+        context['workflow'] = self.object.workflow
+        context['document'] = self.object.document
 
         context['visualization'] = self._get_visualization_data()
 
@@ -164,18 +163,18 @@ class WorkflowExecutionDetailView(LoginRequiredMixin, DetailView):
 
 
 class WorkflowExecutionCancelView(LoginRequiredMixin, View):
-    """View for cancelling a workflow execution"""
+    """View for cancelling a workflow run"""
 
     def post(self, request, execution_id):
-        execution = get_object_or_404(EnhancedWorkflowExecution, pk=execution_id)
+        execution = get_object_or_404(DocumentWorkflowInstance, pk=execution_id)
 
-        if execution.status not in ['pending', 'running']:
-            messages.error(request, "Cannot cancel a completed or failed execution")
+        if execution.status not in ['pending', 'running', 'in_progress']:
+            messages.error(request, "Cannot cancel a completed or failed run")
             return redirect('workflow_execution_detail', pk=execution.id)
 
         person = Person.objects.filter(user=request.user).first()
-        if not (request.user.is_staff or (person and person == execution.workflow_instance.initiated_by)):
-            messages.error(request, "You don't have permission to cancel this execution")
+        if not (request.user.is_staff or (person and person == execution.initiated_by)):
+            messages.error(request, "You don't have permission to cancel this run")
             return redirect('workflow_execution_detail', pk=execution.id)
 
         with transaction.atomic():
@@ -190,21 +189,18 @@ class WorkflowExecutionCancelView(LoginRequiredMixin, View):
                 step.completed_at = timezone.now()
                 step.save()
 
-            execution.workflow_instance.status = 'cancelled'
-            execution.workflow_instance.save()
-
-        messages.success(request, "Workflow execution cancelled successfully")
+        messages.success(request, "Workflow run cancelled successfully")
         return redirect('workflow_execution_detail', pk=execution.id)
 
 
 class WorkflowExecutionRetryView(LoginRequiredMixin, View):
-    """View for retrying a failed workflow execution"""
+    """View for retrying a failed workflow run"""
 
     def post(self, request, execution_id):
-        execution = get_object_or_404(EnhancedWorkflowExecution, pk=execution_id)
+        execution = get_object_or_404(DocumentWorkflowInstance, pk=execution_id)
 
         if execution.status != 'failed':
-            messages.error(request, "Can only retry failed executions")
+            messages.error(request, "Can only retry failed runs")
             return redirect('workflow_execution_detail', pk=execution.id)
 
         with transaction.atomic():
@@ -212,17 +208,16 @@ class WorkflowExecutionRetryView(LoginRequiredMixin, View):
             execution.error_message = ''
             execution.save()
 
-            engine = WorkflowExecutionEngine(workflow_instance_id=execution.workflow_instance.id)
-            engine.execution = execution
+            engine = WorkflowExecutionEngine(workflow_instance_id=execution.id)
             engine._execute_next_step()
 
-        messages.success(request, "Workflow execution restarted successfully")
+        messages.success(request, "Workflow run restarted successfully")
         return redirect('workflow_execution_detail', pk=execution.id)
 
 
 class WorkflowExecutionUploadResumeView(LoginRequiredMixin, View):
     """
-    Resume a workflow execution that is paused on a document_upload step.
+    Resume a workflow run that is paused on a document_upload step.
 
     The engine's _execute_document_upload_step pauses a run (status 'running'
     with output_result['status'] == 'waiting_for_upload') and waits for the
@@ -233,17 +228,14 @@ class WorkflowExecutionUploadResumeView(LoginRequiredMixin, View):
     template_name = 'app/workflow_upload_resume.html'
 
     def _load(self, request, execution_id):
-        """Load the execution, build an engine, and locate the waiting step.
+        """Load the run, build an engine, and locate the waiting step.
 
         Returns a tuple (execution, engine, step_log) or None if there is no
         step currently waiting for an upload.
         """
-        execution = get_object_or_404(EnhancedWorkflowExecution, pk=execution_id)
+        execution = get_object_or_404(DocumentWorkflowInstance, pk=execution_id)
 
-        engine = WorkflowExecutionEngine(
-            workflow_instance_id=execution.workflow_instance.id
-        )
-        engine.execution = execution
+        engine = WorkflowExecutionEngine(workflow_instance_id=execution.id)
 
         step_log = engine.get_waiting_upload_step_log()
         return execution, engine, step_log
@@ -256,7 +248,7 @@ class WorkflowExecutionUploadResumeView(LoginRequiredMixin, View):
         person = Person.objects.filter(user=request.user).first()
         if not person:
             return False
-        if person == execution.workflow_instance.initiated_by:
+        if person == execution.initiated_by:
             return True
         assignee = getattr(step_log.step, 'assignee', None)
         return assignee is not None and assignee == person
@@ -277,7 +269,7 @@ class WorkflowExecutionUploadResumeView(LoginRequiredMixin, View):
             'step_log': step_log,
             'step': step_log.step,
             'allowed_file_types': (step_log.output_result or {}).get('allowed_file_types', []),
-            'document': execution.workflow_instance.document,
+            'document': execution.document,
         })
 
     def post(self, request, execution_id):
@@ -299,10 +291,10 @@ class WorkflowExecutionUploadResumeView(LoginRequiredMixin, View):
                 'step_log': step_log,
                 'step': step_log.step,
                 'allowed_file_types': (step_log.output_result or {}).get('allowed_file_types', []),
-                'document': execution.workflow_instance.document,
+                'document': execution.document,
             })
 
-        instance = execution.workflow_instance
+        instance = execution
         # Attribute the new document to the uploading person, falling back to
         # the run initiator (uploader is a required FK on Document).
         uploader = Person.objects.filter(user=request.user).first() or instance.initiated_by
@@ -324,7 +316,7 @@ class WorkflowExecutionUploadResumeView(LoginRequiredMixin, View):
                 engine.handle_document_upload(document_id=document.id)
         except Exception as exc:  # pragma: no cover - surfaced to the user
             logger.error(
-                f"Failed to resume execution {execution.id} after upload: {exc}",
+                f"Failed to resume run {execution.id} after upload: {exc}",
                 exc_info=True,
             )
             messages.error(request, f"Could not resume the workflow: {exc}")

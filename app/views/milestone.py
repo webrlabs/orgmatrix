@@ -5,11 +5,29 @@ Milestone related views for the OrgMatrix application.
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, UpdateView, DeleteView, DetailView
 
 from ..models import Milestone, Project
 from ..forms import MilestoneForm
+
+
+@login_required
+@require_POST
+def milestone_toggle(request, pk):
+    """
+    Toggle a milestone's completion flag.
+
+    POST-only, login-required. Returns JsonResponse {ok, completed} so the
+    detail/list page can flip the badge in place without a reload.
+    """
+    milestone = get_object_or_404(Milestone, pk=pk)
+    milestone.completed = not milestone.completed
+    milestone.save(update_fields=['completed', 'updated_at'])
+    return JsonResponse({'ok': True, 'completed': milestone.completed})
 
 # Milestone Management Views
 class MilestoneCreateView(LoginRequiredMixin, CreateView):

@@ -42,6 +42,27 @@
     <!-- Custom theme (load AFTER vendor CSS to allow overrides) -->
     <link rel="stylesheet" href="{% static 'css/custom.css' %}?v=4">
 
+    <!-- Shell-only styles: collapsible sidebar "Workflows" subsection (theme-aware) -->
+    <style>
+        .side-group-toggle {
+            width: 100%; background: none; cursor: pointer;
+            font-family: inherit; text-align: left;
+        }
+        .side-group-toggle > span:nth-child(2) { flex: 1 1 auto; }
+        .side-group-caret { font-size: 20px !important; transition: transform .18s ease; opacity: .8; }
+        .side-group-toggle.open .side-group-caret { transform: rotate(180deg); }
+
+        .side-sub { display: none; padding: .15rem 0 .35rem; }
+        .side-sub.open { display: block; }
+        .side-sub-label {
+            font-size: .58rem; text-transform: uppercase; letter-spacing: .12em; font-weight: 800;
+            color: var(--color-on-surface-variant); opacity: .55;
+            padding: .55rem 1.25rem .2rem 2.6rem;
+        }
+        .side-sub-link { padding-left: 2.6rem; font-size: .86rem; }
+        .side-sub-link .material-symbols-outlined { font-size: 19px; }
+    </style>
+
     {% block extra_css %}{% endblock %}
     {% block extra_head %}{% endblock %}
 </head>
@@ -63,9 +84,16 @@
         </div>
 
         <div class="d-flex align-items-center gap-1 gap-md-2">
+            {% if user.is_authenticated %}
+            <button class="icon-btn" type="button" id="chatDockToggle" title="AI Assistant"
+                    aria-controls="chatDock" aria-expanded="false">
+                <span class="material-symbols-outlined">smart_toy</span>
+            </button>
+            {% else %}
             <a class="icon-btn d-none d-md-inline-flex" href="/chat/" title="AI Assistant">
                 <span class="material-symbols-outlined">smart_toy</span>
             </a>
+            {% endif %}
             <button class="icon-btn" type="button" id="themeToggle" title="Toggle light / dark">
                 <span class="material-symbols-outlined" id="themeIcon">dark_mode</span>
             </button>
@@ -118,44 +146,54 @@
                 <span class="material-symbols-outlined">groups</span><span>Personnel</span></a>
             <a class="side-link {% if '/org-chart' in path %}active{% endif %}" href="/org-chart/">
                 <span class="material-symbols-outlined">account_tree</span><span>Org Chart</span></a>
-            <a class="side-link {% if '/upload-resume' in path %}active{% endif %}" href="/upload-resume/">
-                <span class="material-symbols-outlined">upload_file</span><span>Upload Resume</span></a>
 
             <div class="side-section">Projects</div>
             <a class="side-link {% if path == '/projects/' or '/project/' in path %}active{% endif %}" href="/projects/">
                 <span class="material-symbols-outlined">work</span><span>Projects</span></a>
-            <a class="side-link {% if '/project/create' in path %}active{% endif %}" href="/project/create/">
-                <span class="material-symbols-outlined">add_circle</span><span>New Project</span></a>
-            <a class="side-link" href="/compute_all_matches/">
-                <span class="material-symbols-outlined">join_inner</span><span>Compute Matches</span></a>
 
             <div class="side-section">Knowledge</div>
             <a class="side-link {% if path == '/documents/' or '/document/' in path %}active{% endif %}" href="/documents/">
                 <span class="material-symbols-outlined">folder</span><span>Documents</span></a>
-            <a class="side-link" href="/document/create/">
-                <span class="material-symbols-outlined">note_add</span><span>Upload Document</span></a>
 
+            {% comment %}
+              Workflows — consolidated from 8 flat links into one collapsible entry
+              with four sensible groups. The parent toggles an expandable subsection;
+              it auto-expands when the current path is anywhere under a workflow route.
+            {% endcomment %}
             <div class="side-section">Workflows</div>
-            <a class="side-link {% if '/approval-task' in path %}active{% endif %}" href="{% url 'approval_task_list' %}">
-                <span class="material-symbols-outlined">task_alt</span><span>My Approvals</span></a>
-            <a class="side-link {% if '/workflow-dashboard' in path %}active{% endif %}" href="{% url 'workflow_dashboard' %}">
-                <span class="material-symbols-outlined">monitoring</span><span>Dashboard</span></a>
-            <a class="side-link {% if '/quick-ai-workflow' in path %}active{% endif %}" href="{% url 'quick_ai_workflow' %}">
-                <span class="material-symbols-outlined">bolt</span><span>Quick AI Workflow</span></a>
-            <a class="side-link {% if '/workflow-builder' in path %}active{% endif %}" href="{% url 'enhanced_workflow_builder' %}">
-                <span class="material-symbols-outlined">build</span><span>Workflow Builder</span></a>
-            <a class="side-link {% if '/workflow-execution' in path %}active{% endif %}" href="{% url 'workflow_execution_list' %}">
-                <span class="material-symbols-outlined">play_circle</span><span>Execution Monitor</span></a>
-            <a class="side-link {% if '/ai-prompt-test' in path %}active{% endif %}" href="{% url 'ai_prompt_test' %}">
-                <span class="material-symbols-outlined">science</span><span>Test AI Prompts</span></a>
-            <a class="side-link {% if path == '/workflows/' or '/workflow/' in path %}active{% endif %}" href="{% url 'workflow_list' %}">
-                <span class="material-symbols-outlined">lan</span><span>Manage Workflows</span></a>
-            <a class="side-link" href="{% url 'workflow_template_list' %}">
-                <span class="material-symbols-outlined">dashboard_customize</span><span>Templates</span></a>
+            <button class="side-link side-group-toggle{% if '/approval-task' in path or '/workflow' in path or '/quick-ai-workflow' in path or '/ai-prompt-test' in path %} open{% endif %}"
+                    type="button" id="workflowsToggle" aria-controls="workflowsSub"
+                    aria-expanded="{% if '/approval-task' in path or '/workflow' in path or '/quick-ai-workflow' in path or '/ai-prompt-test' in path %}true{% else %}false{% endif %}">
+                <span class="material-symbols-outlined">lan</span><span>Workflows</span>
+                <span class="material-symbols-outlined side-group-caret">expand_more</span>
+            </button>
+            <div class="side-sub{% if '/approval-task' in path or '/workflow' in path or '/quick-ai-workflow' in path or '/ai-prompt-test' in path %} open{% endif %}" id="workflowsSub">
+                <div class="side-sub-label">Inbox</div>
+                <a class="side-link side-sub-link {% if '/approval-task' in path %}active{% endif %}" href="{% url 'approval_task_list' %}">
+                    <span class="material-symbols-outlined">task_alt</span><span>My Approvals</span></a>
 
-            <div class="side-section">Assistant</div>
-            <a class="side-link {% if '/chat' in path %}active{% endif %}" href="/chat/">
-                <span class="material-symbols-outlined">smart_toy</span><span>AI Assistant</span></a>
+                <div class="side-sub-label">Author</div>
+                <a class="side-link side-sub-link {% if '/workflow-builder' in path %}active{% endif %}" href="{% url 'enhanced_workflow_builder' %}">
+                    <span class="material-symbols-outlined">build</span><span>Builder</span></a>
+                <a class="side-link side-sub-link {% if path == '/workflows/' or '/workflow/' in path %}active{% endif %}" href="{% url 'workflow_list' %}">
+                    <span class="material-symbols-outlined">format_list_bulleted</span><span>Manage</span></a>
+                <a class="side-link side-sub-link {% if '/workflow-template' in path %}active{% endif %}" href="{% url 'workflow_template_list' %}">
+                    <span class="material-symbols-outlined">dashboard_customize</span><span>Templates</span></a>
+
+                <div class="side-sub-label">Runs</div>
+                <a class="side-link side-sub-link {% if '/workflow-dashboard' in path %}active{% endif %}" href="{% url 'workflow_dashboard' %}">
+                    <span class="material-symbols-outlined">monitoring</span><span>Dashboard</span></a>
+                <a class="side-link side-sub-link {% if '/workflow-execution' in path %}active{% endif %}" href="{% url 'workflow_execution_list' %}">
+                    <span class="material-symbols-outlined">play_circle</span><span>Execution Monitor</span></a>
+                <a class="side-link side-sub-link {% if '/workflow-instance' in path %}active{% endif %}" href="{% url 'workflow_instance_list' %}">
+                    <span class="material-symbols-outlined">deployed_code</span><span>Instances</span></a>
+
+                <div class="side-sub-label">AI tools</div>
+                <a class="side-link side-sub-link {% if '/quick-ai-workflow' in path %}active{% endif %}" href="{% url 'quick_ai_workflow' %}">
+                    <span class="material-symbols-outlined">bolt</span><span>Quick AI Workflow</span></a>
+                <a class="side-link side-sub-link {% if '/ai-prompt-test' in path %}active{% endif %}" href="{% url 'ai_prompt_test' %}">
+                    <span class="material-symbols-outlined">science</span><span>Prompt Test</span></a>
+            </div>
         </nav>
     </aside>
     <div class="app-backdrop" id="appBackdrop"></div>
@@ -183,6 +221,12 @@
             &copy; {% now "Y" %} OrgMatrix &middot; Personnel Management &amp; Project Matching
         </footer>
     </main>
+
+    <!-- AI chat dock (slide-in panel; reuses process_chat_message / chat_interface) -->
+    {% include 'partials/_chat_dock.html' %}
+
+    <!-- Shared delete-confirmation modal (any page can trigger #confirmDeleteModal) -->
+    {% include 'partials/_delete_modal.html' %}
     {% endwith %}
 
     <!-- Bootstrap JS -->
@@ -205,6 +249,26 @@
                 sidebar.classList.contains('open') ? closeSidebar() : openSidebar();
             });
             if (backdrop) backdrop.addEventListener('click', closeSidebar);
+
+            // Collapsible "Workflows" subsection in the sidebar.
+            var wfToggle = document.getElementById('workflowsToggle');
+            var wfSub = document.getElementById('workflowsSub');
+            if (wfToggle && wfSub) {
+                wfToggle.addEventListener('click', function () {
+                    var open = wfSub.classList.toggle('open');
+                    wfToggle.classList.toggle('open', open);
+                    wfToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                });
+            }
+
+            // Topbar smart_toy icon toggles the AI chat dock (defined in _chat_dock.html).
+            var chatToggle = document.getElementById('chatDockToggle');
+            if (chatToggle) {
+                chatToggle.addEventListener('click', function () {
+                    if (window.OrgMatrixChatDock) { window.OrgMatrixChatDock.toggle(); }
+                    else { window.location.href = '/chat/'; } // fallback if dock JS absent
+                });
+            }
 
             var themeToggle = document.getElementById('themeToggle');
             var themeIcon = document.getElementById('themeIcon');

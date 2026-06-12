@@ -1,0 +1,98 @@
+{% comment %}
+  Shared delete-confirmation modal. base.html includes this ONCE (shell agent).
+
+  Trigger from any delete control:
+    <button class="btn btn-sm btn-outline-danger"
+            data-delete-url="{% url 'x_delete' obj.pk %}"
+            data-delete-label="Task: {{ obj.title }}"
+            data-bs-toggle="modal" data-bs-target="#confirmDeleteModal">
+      <span class="material-symbols-outlined">delete</span>
+    </button>
+
+  On show, the JS reads data-delete-url / data-delete-label from the triggering
+  element, fills in the label, and wires the Delete button to submit a freshly
+  built CSRF-protected POST form to that URL. Degrades to a normal full-page
+  delete view when JS is unavailable (the trigger can also be a plain link).
+{% endcomment %}
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="confirmDeleteModalLabel">
+          <span class="material-symbols-outlined align-middle text-danger">warning</span>
+          Confirm deletion
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-1">This action cannot be undone. Are you sure you want to delete:</p>
+        <p class="fw-semibold mb-0" id="confirmDeleteLabel">this item</p>
+      </div>
+      <div class="modal-footer">
+        {# Hidden CSRF token rendered here as a fallback source for the JS below. #}
+        {% csrf_token %}
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteBtn">
+          <span class="material-symbols-outlined align-middle">delete</span>
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var modalEl = document.getElementById('confirmDeleteModal');
+  if (!modalEl) { return; }
+
+  // Robust CSRF retrieval: prefer the cookie (works even if this partial's
+  // {% csrf_token %} input is absent), fall back to the hidden input we render.
+  function getCsrfToken() {
+    var name = 'csrftoken';
+    if (document.cookie) {
+      var cookies = document.cookie.split(';');
+      for (var i = 0; i < cookies.length; i++) {
+        var c = cookies[i].trim();
+        if (c.indexOf(name + '=') === 0) {
+          return decodeURIComponent(c.substring(name.length + 1));
+        }
+      }
+    }
+    var input = modalEl.querySelector('input[name="csrfmiddlewaretoken"]');
+    return input ? input.value : '';
+  }
+
+  var deleteUrl = null;
+  var labelEl = document.getElementById('confirmDeleteLabel');
+  var confirmBtn = document.getElementById('confirmDeleteBtn');
+
+  // Capture the triggering element's data attributes when the modal opens.
+  modalEl.addEventListener('show.bs.modal', function (event) {
+    var trigger = event.relatedTarget;
+    if (!trigger) { return; }
+    deleteUrl = trigger.getAttribute('data-delete-url');
+    var label = trigger.getAttribute('data-delete-label') || 'this item';
+    if (labelEl) { labelEl.textContent = label; }
+  });
+
+  // On confirm, build and submit a CSRF-protected POST form to the delete URL.
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', function () {
+      if (!deleteUrl) { return; }
+      var form = document.createElement('form');
+      form.method = 'post';
+      form.action = deleteUrl;
+
+      var token = document.createElement('input');
+      token.type = 'hidden';
+      token.name = 'csrfmiddlewaretoken';
+      token.value = getCsrfToken();
+      form.appendChild(token);
+
+      document.body.appendChild(form);
+      form.submit();
+    });
+  }
+})();
+</script>

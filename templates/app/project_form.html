@@ -7,83 +7,43 @@
 
 {% block content %}
 <div class="row">
-    <div class="col-lg-8">
-        <div class="card">
-            <div class="card-body">
-                <form method="post">
-                    {% csrf_token %}
-                    
-                    <!-- Title -->
-                    <div class="mb-3">
-                        <label for="{{ form.title.id_for_label }}" class="form-label">
-                            {{ form.title.label }}
-                        </label>
-                        {{ form.title|addclass:'form-control' }}
-                        {% if form.title.errors %}
-                            <div class="alert alert-danger mt-2">
-                                {{ form.title.errors }}
-                            </div>
-                        {% endif %}
+    <div class="col-lg-10">
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <!-- Project details -->
+            <div class="form-section">
+                <div class="form-section-title">
+                    <span class="material-symbols-outlined">folder</span>
+                    Project Details
+                </div>
+                <div class="form-grid">
+                    <div class="form-grid-full">
+                        {% include 'partials/_field.html' with field=form.title %}
                     </div>
-                    
-                    <!-- Description -->
-                    <div class="mb-3">
-                        <label for="{{ form.description.id_for_label }}" class="form-label">
-                            {{ form.description.label }}
-                        </label>
-                        {{ form.description|addclass:'form-control' }}
-                        {% if form.description.errors %}
-                            <div class="alert alert-danger mt-2">
-                                {{ form.description.errors }}
-                            </div>
-                        {% endif %}
+                    <div class="form-grid-full">
+                        {% include 'partials/_field.html' with field=form.description %}
                     </div>
-                    
-                    <!-- Required Skills -->
-                    <div class="mb-3">
-                        <label for="{{ form.required_skills.id_for_label }}" class="form-label">
-                            {{ form.required_skills.label }}
-                        </label>
-                        {{ form.required_skills|addclass:'form-control' }}
-                        <div class="form-text text-muted">
-                            {{ form.required_skills.help_text }}
-                        </div>
-                        {% if form.required_skills.errors %}
-                            <div class="alert alert-danger mt-2">
-                                {{ form.required_skills.errors }}
-                            </div>
-                        {% endif %}
+                    <div class="form-grid-full">
+                        {% include 'partials/_field.html' with field=form.required_skills %}
                     </div>
-                    
-                    <div class="d-flex justify-content-between">
-                        <a href="{% if form.instance.pk %}{% url 'project_detail' form.instance.pk %}{% else %}{% url 'project_list' %}{% endif %}" 
-                           class="btn btn-outline-secondary">
-                            Cancel
-                        </a>
-                        <button type="submit" class="btn btn-primary">
-                            Save Project
-                        </button>
-                    </div>
-                </form>
+                </div>
             </div>
-        </div>
+
+            <div class="d-flex justify-content-between">
+                <a href="{% if form.instance.pk %}{% url 'project_detail' form.instance.pk %}{% else %}{% url 'project_list' %}{% endif %}"
+                   class="btn btn-outline-secondary">
+                    Cancel
+                </a>
+                <button type="submit" class="btn btn-primary">
+                    Save Project
+                </button>
+            </div>
+        </form>
     </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-    // Custom template filter replacement to add classes to form fields
-    document.addEventListener('DOMContentLoaded', function() {
-        // This is needed because Django's addclass filter is not available by default
-        // We're implementing it in JavaScript instead
-        const formControls = document.querySelectorAll('.form-control');
-        formControls.forEach(function(el) {
-            // Ensure textareas have appropriate height
-            if (el.tagName === 'TEXTAREA') {
-                el.style.minHeight = '100px';
-            }
-        });
-    });
-</script>
 {% endblock %}

@@ -1387,21 +1387,25 @@ async def recommend_staffing_for_task(
 
 
 # Helper function to run the agent
-async def run_agent_query(query, chat_history=None, user_id=None):
+async def run_agent_query(query, chat_history=None, user_id=None, page_context: str = None):
     """
     Run a query through the agent.
-    
+
     Args:
         query: The user query to process
-        chat_history: Optional list of previous messages 
+        chat_history: Optional list of previous messages
                      (e.g., [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}])
         user_id: Optional user ID for context
-    
+        page_context: Optional short plain-text summary of the record the user is
+                     currently viewing in the UI. When provided, it is added as a
+                     preamble so the model knows what "this" refers to. When None,
+                     behavior is unchanged.
+
     Returns:
         Agent response
     """
     deps = OrgMatrixDependencies(user_id=user_id)
-    
+
     # Format chat history if provided
     full_prompt = query
     if chat_history and isinstance(chat_history, list) and len(chat_history) > 0:
@@ -1410,9 +1414,20 @@ async def run_agent_query(query, chat_history=None, user_id=None):
             role = message.get("role", "user")
             content = message.get("content", "")
             history_text += f"{role.capitalize()}: {content}\n\n"
-        
+
         # Append the current query with clear separator
         full_prompt = f"{history_text}User: {query}"
-    
+
+    # Prepend the current-page context so the model can resolve references like
+    # "this", "here", or "who's assigned" to the record on screen.
+    if page_context:
+        full_prompt = (
+            "The user is currently viewing the following record in the app. "
+            "Use it to resolve references like \"this\", \"here\", or \"it\". "
+            "You may call tools to fetch more detail using the IDs below.\n"
+            f"<current_page>\n{page_context}\n</current_page>\n\n"
+            f"{full_prompt}"
+        )
+
     result = await org_matrix_agent.run(full_prompt, deps=deps)
     return result.output

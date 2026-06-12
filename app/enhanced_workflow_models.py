@@ -9,71 +9,10 @@ from .models import (
 )
 
 
-class EnhancedWorkflowExecution(models.Model):
-    """
-    Represents an execution of a workflow instance, tracking overall progress
-    and storing execution context.
-    """
-    STATUS_CHOICES = (
-        ('pending', 'Pending'),
-        ('running', 'Running'),
-        ('completed', 'Completed'),
-        ('failed', 'Failed'),
-        ('cancelled', 'Cancelled'),
-    )
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    workflow_instance = models.ForeignKey(
-        DocumentWorkflowInstance, 
-        on_delete=models.CASCADE,
-        related_name='executions'
-    )
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
-    current_step_order = models.PositiveIntegerField(default=1)
-    execution_context = models.JSONField(default=dict, blank=True)
-    error_message = models.TextField(blank=True)
-    started_at = models.DateTimeField(auto_now_add=True)
-    completed_at = models.DateTimeField(null=True, blank=True)
-    
-    class Meta:
-        ordering = ['-started_at']
-        verbose_name = "Workflow Execution"
-        verbose_name_plural = "Workflow Executions"
-    
-    def __str__(self):
-        return f"Execution of {self.workflow_instance} - {self.status}"
-    
-    @property
-    def duration(self):
-        """Calculate duration of execution in seconds"""
-        if self.completed_at:
-            return (self.completed_at - self.started_at).total_seconds()
-        elif self.status == 'running':
-            return (timezone.now() - self.started_at).total_seconds()
-        return 0
-    
-    @property
-    def duration_formatted(self):
-        """Format duration as HH:MM:SS"""
-        seconds = int(self.duration)
-        hours, remainder = divmod(seconds, 3600)
-        minutes, seconds = divmod(remainder, 60)
-        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
-    
-    @property
-    def progress_percentage(self):
-        """Calculate progress percentage based on completed steps"""
-        total_steps = self.workflow_instance.workflow.steps.count()
-        if total_steps == 0:
-            return 0
-        
-        completed_steps = self.step_execution_logs.filter(status='completed').count()
-        return int((completed_steps / total_steps) * 100)
-
-
 class StepExecutionLog(models.Model):
     """
-    Logs the execution of a single step in a workflow execution.
+    Logs the execution of a single step within a workflow run
+    (DocumentWorkflowInstance).
     """
     STATUS_CHOICES = (
         ('not_started', 'Not Started'),
@@ -84,13 +23,13 @@ class StepExecutionLog(models.Model):
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    workflow_execution = models.ForeignKey(
-        'EnhancedWorkflowExecution', 
+    workflow_instance = models.ForeignKey(
+        DocumentWorkflowInstance,
         on_delete=models.CASCADE,
         related_name='step_execution_logs'
     )
     step = models.ForeignKey(
-        WorkflowStep, 
+        WorkflowStep,
         on_delete=models.CASCADE,
         related_name='execution_logs'
     )
@@ -101,12 +40,12 @@ class StepExecutionLog(models.Model):
     error_message = models.TextField(blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
-    
+
     class Meta:
         ordering = ['step_order']
         verbose_name = "Step Execution Log"
         verbose_name_plural = "Step Execution Logs"
-        unique_together = [('workflow_execution', 'step')]
+        unique_together = [('workflow_instance', 'step')]
     
     def __str__(self):
         return f"Step {self.step_order}: {self.step.name} - {self.status}"
@@ -259,18 +198,20 @@ class WorkflowAnalytics(models.Model):
         from django.db.models import Avg, Min, Max, Count, F, ExpressionWrapper, fields
         from django.db.models.functions import Cast
         
-        # Get all executions for this workflow
-        executions = EnhancedWorkflowExecution.objects.filter(
-            workflow_instance__workflow=self.workflow
+        # Get all runs for this workflow (a run == a DocumentWorkflowInstance,
+        # which absorbed the former EnhancedWorkflowExecution).
+        executions = DocumentWorkflowInstance.objects.filter(
+            workflow=self.workflow,
+            started_at__isnull=False,
         )
-        
-        # Count executions by status
+
+        # Count runs by status
         self.total_executions = executions.count()
         self.completed_executions = executions.filter(status='completed').count()
         self.failed_executions = executions.filter(status='failed').count()
         self.cancelled_executions = executions.filter(status='cancelled').count()
-        
-        # Calculate execution times for completed executions
+
+        # Calculate execution times for completed runs
         completed_execs = executions.filter(
             status='completed',
             completed_at__isnull=False
@@ -306,7 +247,7 @@ class WorkflowAnalytics(models.Model):
         
         # Calculate step failure rates and average times
         step_logs = StepExecutionLog.objects.filter(
-            workflow_execution__in=executions
+            workflow_instance__in=executions
         )
         
         step_stats = {}
@@ -360,7 +301,7 @@ class WorkflowAnalytics(models.Model):
         
         # Calculate AI usage statistics
         ai_results = AIActionResult.objects.filter(
-            step_execution__workflow_execution__in=executions
+            step_execution__workflow_instance__in=executions
         )
         
         self.total_ai_requests = ai_results.count()

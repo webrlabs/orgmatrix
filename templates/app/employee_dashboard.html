@@ -4,264 +4,146 @@
 
 {% block extra_css %}
 <style>
-    .task-card:active {
-        cursor: grabbing;
-    }
-    .hours-progress {
-        height: 20px;
-    }
-    .dashboard-column {
-        min-height: 300px;
-    }
+    .task-card:active { cursor: grabbing; }
+    .task-card[draggable="true"] { cursor: grab; }
+    .hours-progress { height: 20px; }
+    .dashboard-column { min-height: 300px; }
     .task-container {
         min-height: 150px;
         padding: 8px;
-        border-radius: 4px;
+        border-radius: 6px;
+        transition: background-color .12s ease, box-shadow .12s ease;
     }
+    /* Kanban column heads use the shared theme-aware palette tokens */
     .status-header {
-        padding: 0.5rem;
+        padding: .5rem .75rem;
         margin-bottom: 1rem;
-        text-align: center;
-        color: white;
-        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+        border-radius: 6px;
+        border: 1px solid var(--color-outline-variant);
+        background: var(--color-surface-container);
+        color: var(--color-on-surface);
+        font-weight: 700;
     }
-    .not-started-header {
-        background-color: #6c757d;
+    .status-header .col-count {
+        font-weight: 700;
+        font-size: .8rem;
+        padding: .05rem .5rem;
+        border-radius: 999px;
+        background: var(--color-surface-container-high);
+        color: var(--color-on-surface-variant);
+        border: 1px solid var(--color-outline-variant);
     }
-    .in-progress-header {
-        background-color: #007bff;
-    }
-    .completed-header {
-        background-color: #28a745;
-    }
-    .blocked-header {
-        background-color: #dc3545;
-    }
-    .stats-card {
-        text-align: center;
-    }
-    .skill-gap {
-        background-color: #ffddb0;
-        color: #856404;
-    }
+    .col-rail { height: 4px; border-radius: 999px; margin-bottom: .65rem; }
+    .rail-not_started { background: var(--color-outline); }
+    .rail-in_progress { background: #78beff; }
+    .rail-completed   { background: var(--color-primary); }
+    .rail-blocked     { background: var(--color-error); }
+
     .drag-over {
-        background-color: rgba(0, 123, 255, 0.1);
-        border: 2px dashed #007bff;
+        background-color: rgba(120, 190, 255, .12);
+        box-shadow: inset 0 0 0 2px rgba(120, 190, 255, .55);
     }
     .approval-task-card {
-        border-left: 4px solid #007bff;
+        border-left: 4px solid #78beff;
         margin-bottom: 10px;
     }
-    .overdue-task {
-        border-left-color: #dc3545;
+    .overdue-task { border-left-color: var(--color-error); }
+    .urgent-task  { border-left-color: #ffc107; }
+    .skill-gap {
+        display: inline-block;
+        background-color: rgba(255,193,7,.16);
+        color: #ffd479;
+        border: 1px solid rgba(255,193,7,.40);
+        border-radius: 999px;
+        padding: .15rem .6rem;
+        margin: .15rem .25rem .15rem 0;
+        font-size: .8rem;
+        font-weight: 600;
     }
-    .urgent-task {
-        border-left-color: #ffc107;
+    [data-theme="light"] .skill-gap { color: #6b5200; background: rgba(255,193,7,.22); border-color: rgba(107,82,0,.30); }
+
+    /* Capacity strip: capacity bar + folded-in summary stats */
+    .capacity-strip { display: flex; flex-wrap: wrap; gap: 1rem; align-items: stretch; }
+    .capacity-main { flex: 1 1 320px; min-width: 280px; }
+    .stat-chips { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+    .stat-chip {
+        flex: 1 1 auto;
+        min-width: 96px;
+        text-align: center;
+        padding: .5rem .75rem;
+        border-radius: 8px;
+        border: 1px solid var(--color-outline-variant);
+        background: var(--color-surface-container);
+    }
+    .stat-chip .stat-value {
+        display: block;
+        font-family: 'Public Sans', sans-serif;
+        font-weight: 800;
+        font-size: 1.25rem;
+        line-height: 1.1;
+        color: var(--color-on-surface);
+    }
+    .stat-chip .stat-label {
+        display: block;
+        font-size: .68rem;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        color: var(--color-on-surface-variant);
+    }
+
+    /* Toast container (progressive-enhancement feedback for AJAX actions) */
+    #dashboard-toasts {
+        position: fixed;
+        bottom: 1rem;
+        right: 1rem;
+        z-index: 1080;
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+        max-width: 360px;
     }
 </style>
 {% endblock %}
 
-{% block extra_js %}
-<script>
-    // Function to handle when a drag starts
-    function drag(event, taskId) {
-        event.dataTransfer.setData("text/plain", taskId);
-        
-        // Add a delay to the dragend event detection to ensure it doesn't fire immediately
-        setTimeout(function() {
-            const containers = document.querySelectorAll('.task-container');
-            containers.forEach(container => {
-                container.addEventListener('dragenter', function(e) {
-                    e.preventDefault();
-                    this.classList.add('drag-over');
-                });
-                
-                container.addEventListener('dragleave', function(e) {
-                    e.preventDefault();
-                    this.classList.remove('drag-over');
-                });
-            });
-        }, 50);
-    }
-    
-    // Function to handle when an element is dropped
-    function drop(event, targetStatus) {
-        event.preventDefault();
-        
-        // Remove drag-over highlighting
-        const containers = document.querySelectorAll('.task-container');
-        containers.forEach(container => {
-            container.classList.remove('drag-over');
-        });
-        
-        // Get the task ID that was being dragged
-        const taskId = event.dataTransfer.setData("text/plain");
-        
-        // Get the source status (where it's coming from)
-        const taskCard = document.getElementById(`task-${taskId}`);
-        const sourceStatus = taskCard.getAttribute('data-current-status');
-        
-        // If dropped in the same column, do nothing
-        if (sourceStatus === targetStatus) {
-            return;
-        }
-        
-        // Update the task's status via AJAX
-        updateTaskStatus(taskId, targetStatus, function(success) {
-            if (success) {
-                // Move the card to the new container
-                const sourceContainer = document.getElementById(sourceStatus);
-                const targetContainer = document.getElementById(targetStatus);
-                
-                // Update the data attribute
-                taskCard.setAttribute('data-current-status', targetStatus);
-                
-                // Append to the new container
-                targetContainer.appendChild(taskCard);
-                
-                // Update the counters and progress bars based on new status
-                updateTaskCardUI(taskCard, targetStatus);
-                
-                // Update the count displays
-                updateColumnCounts();
-            }
-        });
-    }
-    
-    // Function to update column counts
-    function updateColumnCounts() {
-        // Update counts for each status column
-        const statuses = ['not_started', 'in_progress', 'completed', 'blocked'];
-        
-        statuses.forEach(status => {
-            const container = document.getElementById(status);
-            const taskCards = container.querySelectorAll('.task-card');
-            const countElement = container.previousElementSibling.querySelector('strong');
-            
-            // Extract the text and update the count in parentheses
-            const text = countElement.textContent.replace(/\(\d+\)/, `(${taskCards.length})`);
-            countElement.textContent = text;
-        });
-    }
-    
-    // Function to update the task card UI based on its new status
-    function updateTaskCardUI(taskCard, newStatus) {
-        const progressBar = taskCard.querySelector('.progress-bar');
-        
-        if (newStatus === 'completed') {
-            // Set to 100% and green for completed tasks
-            progressBar.style.width = '100%';
-            progressBar.classList.remove('bg-secondary', 'bg-primary', 'bg-danger');
-            progressBar.classList.add('bg-success');
-            progressBar.setAttribute('aria-valuenow', '100');
-            progressBar.textContent = '100%';
-        } else if (newStatus === 'not_started') {
-            // Set to 0% and gray for not started tasks
-            progressBar.style.width = '0%';
-            progressBar.classList.remove('bg-success', 'bg-primary', 'bg-danger');
-            progressBar.classList.add('bg-secondary');
-            progressBar.setAttribute('aria-valuenow', '0');
-            progressBar.textContent = '0%';
-        } else if (newStatus === 'blocked') {
-            // Keep current progress but change to red for blocked tasks
-            progressBar.classList.remove('bg-success', 'bg-primary', 'bg-secondary');
-            progressBar.classList.add('bg-danger');
-        } else if (newStatus === 'in_progress') {
-            // Keep current progress but change to blue for in-progress tasks
-            progressBar.classList.remove('bg-success', 'bg-secondary', 'bg-danger');
-            progressBar.classList.add('bg-primary');
-        }
-    }
-    
-    // Function to make AJAX call to update task status
-    function updateTaskStatus(taskId, newStatus, callback) {
-        fetch(`/api/tasks/${taskId}/update-status/`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': getCsrfToken(),
-            },
-            body: JSON.stringify({
-                'status': newStatus
-            })
-        })
-        .then(response => {
-            if (response.ok) {
-                return response.json();
-            }
-            throw new Error('Network response was not ok');
-        })
-        .then(data => {
-            console.log('Task status updated:', data);
-            callback(true);
-        })
-        .catch(error => {
-            console.error('Error updating task status:', error);
-            callback(false);
-        });
-    }
-    
-    // Helper function to get CSRF token from cookies
-    function getCsrfToken() {
-        const name = 'csrftoken';
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
-    }
-    
-    // Register dragover event handlers for all containers
-    document.addEventListener('DOMContentLoaded', function() {
-        const containers = document.querySelectorAll('.task-container');
-        containers.forEach(container => {
-            container.addEventListener('dragover', function(e) {
-                e.preventDefault(); // Allow drop
-            });
-        });
-    });
-</script>
-{% endblock %}
-
-{% block page_title %}{{ person.name }}'s Dashboard{% endblock %}
-
-{% block content %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <div class="d-flex justify-content-between align-items-center">
-            <div>
-                <span>Position: {{ person.position|default:"Not specified" }}</span>
-                {% if is_over_allocated %}
-                <span class="badge bg-danger ms-2"><span class="material-symbols-outlined align-middle me-1" style="font-size: 1rem;">warning</span>Over-allocated</span>
-                {% endif %}
-            </div>
-            <div>
-                <a href="{% url 'person_detail' person.id %}" class="btn btn-secondary">View Profile</a>
-                <a href="{% url 'log_work_hours' person.id %}" class="btn btn-primary">Log Work Hours</a>
-                <a href="{% url 'approval_task_list' %}" class="btn btn-info">My Approval Tasks</a>
-            </div>
-        </div>
+{% block page_header %}
+<div class="page-header-slim">
+    <div>
+        <h1 class="page-title">{{ person.name }}'s Dashboard</h1>
+        <p class="page-subtitle">
+            {{ person.position|default:"Position not specified" }}
+            {% if is_over_allocated %}
+                &middot; <span class="badge-status is-blocked"><span class="material-symbols-outlined">warning</span>Over-allocated</span>
+            {% else %}
+                &middot; <span class="badge-status is-active">Within capacity</span>
+            {% endif %}
+        </p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'person_detail' person.id %}" class="btn btn-sm btn-outline-secondary">View Profile</a>
+        <a href="{% url 'approval_task_list' %}" class="btn btn-sm btn-outline-info">My Approval Tasks</a>
+        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#logHoursModal" data-task-id="">
+            <span class="material-symbols-outlined align-middle me-1" style="font-size: 1rem;">schedule</span>Log hours
+        </button>
     </div>
 </div>
+{% endblock %}
 
-<!-- Weekly Capacity vs Allocation -->
-<div class="row mb-4">
-    <div class="col-md-12">
-        <div class="card {% if is_over_allocated %}border-danger{% endif %}">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-2">
+{% block content %}
+<!-- Capacity strip: weekly capacity bar + folded-in summary stats -->
+<div class="card mb-4 {% if is_over_allocated %}border-danger{% endif %}">
+    <div class="card-body">
+        <div class="capacity-strip">
+            <div class="capacity-main">
+                <div class="d-flex justify-content-between align-items-center mb-1">
                     <h5 class="card-title mb-0">Weekly Capacity</h5>
                     {% if is_over_allocated %}
-                        <span class="badge bg-danger"><span class="material-symbols-outlined align-middle me-1" style="font-size: 1rem;">warning</span>Over-allocated</span>
+                        <span class="badge-status is-blocked"><span class="material-symbols-outlined">warning</span>Over-allocated</span>
                     {% else %}
-                        <span class="badge bg-success">Within capacity</span>
+                        <span class="badge-status is-active">Within capacity</span>
                     {% endif %}
                 </div>
                 <div class="d-flex justify-content-between">
@@ -277,348 +159,717 @@
                 </div>
                 <small class="text-muted d-block mt-1">{{ allocated_hours }} total hrs across open tasks</small>
             </div>
-        </div>
-    </div>
-</div>
 
-<!-- Dashboard Summary Stats -->
-<div class="row mb-4">
-    <div class="col-md-2">
-        <div class="card stats-card">
-            <div class="card-body">
-                <h3 class="card-title">{{ total_hours_allocated }}</h3>
-                HOURS ALLOCATED
-            </div>
-        </div>
-    </div>
-    <div class="col-md-2">
-        <div class="card stats-card">
-            <div class="card-body">
-                <h3 class="card-title">{{ total_hours_worked|floatformat:1 }}</h3>
-                HOURS WORKED
-            </div>
-        </div>
-    </div>
-    <div class="col-md-2">
-        <div class="card stats-card">
-            <div class="card-body">
-                <h3 class="card-title">{{ fte_percentage|floatformat:1 }}%</h3>
-                FTE EQUIVALENT
-            </div>
-        </div>
-    </div>
-    <div class="col-md-2">
-        <div class="card stats-card">
-            <div class="card-body">
-                <h3 class="card-title text-primary">{{ approval_tasks_count }}</h3>
-                PENDING APPROVALS
-            </div>
-        </div>
-    </div>
-    <div class="col-md-2">
-        <div class="card stats-card">
-            <div class="card-body">
-                <h3 class="card-title {% if overdue_count > 0 %}text-danger{% else %}text-success{% endif %}">{{ overdue_count }}</h3>
-                OVERDUE APPROVALS
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Approval Tasks Section -->
-{% if pending_approval_tasks %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h4 class="mb-0">
-                    <i class="fas fa-tasks mr-2"></i>Pending Approval Tasks
-                </h4>
-                <a href="{% url 'approval_task_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    {% for task in pending_approval_tasks|slice:":4" %}
-                    <div class="col-md-6 mb-3">
-                        <div class="card approval-task-card {% if task.is_overdue %}overdue-task{% elif task.priority == 'urgent' %}urgent-task{% endif %}">
-                            <div class="card-body">
-                                <div class="d-flex justify-content-between align-items-start mb-2">
-                                    <h6 class="card-title mb-0">{{ task.title }}</h6>
-                                    <span class="badge badge-{% if task.priority == 'urgent' %}warning{% elif task.priority == 'high' %}danger{% else %}secondary{% endif %}">
-                                        {{ task.get_priority_display }}
-                                    </span>
-                                </div>
-                                <p class="text-muted small mb-2">{{ task.document.title }}</p>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <small class="text-muted">
-                                        Due: {{ task.due_date|date:"M j, Y" }}
-                                        {% if task.is_overdue %}
-                                            <span class="text-danger">(Overdue)</span>
-                                        {% endif %}
-                                    </small>
-                                    <a href="{% url 'approval_task_detail' task.id %}" class="btn btn-sm btn-primary">Review</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    {% endfor %}
+            <!-- Summary stats, folded into the capacity strip as compact chips -->
+            <div class="stat-chips">
+                <div class="stat-chip">
+                    <span class="stat-value" id="stat-hours-allocated">{{ total_hours_allocated }}</span>
+                    <span class="stat-label">Hrs Allocated</span>
                 </div>
-                {% if pending_approval_tasks|length > 4 %}
-                <div class="text-center">
-                    <small class="text-muted">{{ pending_approval_tasks|length|add:"-4" }} more approval tasks...</small>
+                <div class="stat-chip">
+                    <span class="stat-value" id="stat-hours-worked">{{ total_hours_worked|floatformat:1 }}</span>
+                    <span class="stat-label">Hrs Worked</span>
                 </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
-{% endif %}
-
-<!-- Skill Gaps -->
-{% if skill_gaps %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <div class="card">
-            <div class="card-body">
-                 <h3 class="card-title">
-                    Skill Gaps
-                 </h3>
-                <div class="card-body">
-                    {% for skill in skill_gaps %}
-                        <span class="skill-gap skill-badge">{{ skill }}</span>
-                    {% endfor %}
+                <div class="stat-chip">
+                    <span class="stat-value">{{ fte_percentage|floatformat:1 }}%</span>
+                    <span class="stat-label">FTE Equiv.</span>
+                </div>
+                <div class="stat-chip">
+                    <span class="stat-value text-primary">{{ approval_tasks_count }}</span>
+                    <span class="stat-label">Pending Appr.</span>
+                </div>
+                <div class="stat-chip">
+                    <span class="stat-value {% if overdue_count > 0 %}text-danger{% else %}text-success{% endif %}">{{ overdue_count }}</span>
+                    <span class="stat-label">Overdue Appr.</span>
                 </div>
             </div>
         </div>
     </div>
 </div>
-{% endif %}
 
-<!-- Tasks Board -->
-<div class="row mb-4">
-    <div class="col-md-12">
-        <h4 class="mb-3">Current Tasks</h4>
-    </div>
+<!-- ===================== PRIMARY WORK SURFACE: KANBAN ===================== -->
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h4 class="mb-0">Current Tasks</h4>
+    <small class="text-muted d-none d-md-block">Drag a card between columns to update its status</small>
 </div>
 
-<div class="row">
+<div class="row mb-4">
     <!-- Not Started Column -->
     <div class="col-md-3 dashboard-column">
-        <div class="status-header not-started-header">
-            <strong>Not Started</strong> ({{ tasks_by_status.not_started|length }})
+        <div class="status-header">
+            <span><strong>Not Started</strong></span>
+            <span class="col-count" data-count-for="not_started">{{ tasks_by_status.not_started|length }}</span>
         </div>
-        
-        <div class="task-container" id="not_started" 
-             ondragover="event.preventDefault();" 
-             ondrop="drop(event, 'not_started')">
+        <div class="col-rail rail-not_started"></div>
+        <div class="task-container" id="not_started" data-status="not_started">
             {% for task_data in tasks_by_status.not_started %}
-                <div class="card" id="task-{{ task_data.task.id }}" 
-                     draggable="true" 
-                     ondragstart="drag(event, {{ task_data.task.id }})" 
+                <div class="card task-card mb-2" id="task-{{ task_data.task.id }}"
+                     draggable="true"
+                     ondragstart="drag(event, {{ task_data.task.id }})"
                      data-task-id="{{ task_data.task.id }}"
+                     data-task-title="{{ task_data.task.title }}"
+                     data-assignment-id="{{ task_data.assignment.id }}"
                      data-current-status="not_started">
                     <div class="card-body">
-                        <h5 class="card-title">{{ task_data.task.title }}</h5>
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <h5 class="card-title mb-0">{{ task_data.task.title }}</h5>
+                            <span class="badge-status is-pending">Not Started</span>
+                        </div>
                         <h6 class="card-subtitle mb-2 text-muted">{{ task_data.project.title }}</h6>
-                        
                         <div class="d-flex justify-content-between mt-2">
-                            <small>Hours: {{ task_data.hours_allocated }}</small>
+                            <small>Hours: <span class="task-hours-worked">0</span> / <span class="task-hours-allocated">{{ task_data.hours_allocated }}</span></small>
                         </div>
-                        
                         <div class="progress hours-progress mt-2">
-                            <div class="progress-bar bg-secondary" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
+                            <div class="progress-bar bg-secondary task-progress" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
                         </div>
-                        
-                        <div class="mt-3">
+                        <div class="mt-3 d-flex gap-2">
                             <a href="{% url 'task_detail' task_data.task.id %}" class="btn btn-sm btn-outline-secondary">Details</a>
+                            <button type="button" class="btn btn-sm btn-outline-primary log-hours-btn"
+                                    data-bs-toggle="modal" data-bs-target="#logHoursModal"
+                                    data-assignment-id="{{ task_data.assignment.id }}"
+                                    data-task-id="{{ task_data.task.id }}">
+                                <span class="material-symbols-outlined align-middle" style="font-size: 1rem;">schedule</span> Log
+                            </button>
                         </div>
                     </div>
                 </div>
             {% empty %}
-                <div class="text-center py-4 text-muted">
-                    <em>No tasks in this category</em>
-                </div>
+                <div class="empty-state py-4"><span class="material-symbols-outlined">inbox</span><p class="empty-state-text">No tasks here</p></div>
             {% endfor %}
         </div>
     </div>
-    
+
     <!-- In Progress Column -->
     <div class="col-md-3 dashboard-column">
-        <div class="status-header in-progress-header">
-            <strong>In Progress</strong> ({{ tasks_by_status.in_progress|length }})
+        <div class="status-header">
+            <span><strong>In Progress</strong></span>
+            <span class="col-count" data-count-for="in_progress">{{ tasks_by_status.in_progress|length }}</span>
         </div>
-        
-        <div class="task-container" id="in_progress" 
-             ondragover="event.preventDefault();" 
-             ondrop="drop(event, 'in_progress')">
+        <div class="col-rail rail-in_progress"></div>
+        <div class="task-container" id="in_progress" data-status="in_progress">
             {% for task_data in tasks_by_status.in_progress %}
-                <div class="card" id="task-{{ task_data.task.id }}" 
-                     draggable="true" 
-                     ondragstart="drag(event, {{ task_data.task.id }})" 
+                <div class="card task-card mb-2" id="task-{{ task_data.task.id }}"
+                     draggable="true"
+                     ondragstart="drag(event, {{ task_data.task.id }})"
                      data-task-id="{{ task_data.task.id }}"
+                     data-task-title="{{ task_data.task.title }}"
+                     data-assignment-id="{{ task_data.assignment.id }}"
                      data-current-status="in_progress">
                     <div class="card-body">
-                        <h5 class="card-title">{{ task_data.task.title }}</h5>
-                        <h6 class="card-subtitle mb-2 text-muted">{{ task_data.project.title }}</h6>
-                        
-                        <div class="d-flex justify-content-between mt-2">
-                            <small>Hours: {{ task_data.hours_worked|floatformat:1 }} / {{ task_data.hours_allocated }}</small>
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <h5 class="card-title mb-0">{{ task_data.task.title }}</h5>
+                            <span class="badge-status is-progress">In Progress</span>
                         </div>
-                        
-                        {% with percentage=task_data.hours_worked|floatformat:0|default:0 %}
+                        <h6 class="card-subtitle mb-2 text-muted">{{ task_data.project.title }}</h6>
+                        <div class="d-flex justify-content-between mt-2">
+                            <small>Hours: <span class="task-hours-worked">{{ task_data.hours_worked|floatformat:1 }}</span> / <span class="task-hours-allocated">{{ task_data.hours_allocated }}</span></small>
+                        </div>
                         <div class="progress hours-progress mt-2">
-                            <div class="progress-bar bg-primary" role="progressbar" 
-                                 style="width: {% widthratio task_data.hours_worked task_data.hours_allocated 100 %}%;" 
-                                 aria-valuenow="{{ percentage }}" 
-                                 aria-valuemin="0" 
-                                 aria-valuemax="100">
+                            <div class="progress-bar bg-primary task-progress" role="progressbar"
+                                 style="width: {% widthratio task_data.hours_worked task_data.hours_allocated 100 %}%;"
+                                 aria-valuenow="{% widthratio task_data.hours_worked task_data.hours_allocated 100 %}"
+                                 aria-valuemin="0" aria-valuemax="100">
                                 {% widthratio task_data.hours_worked task_data.hours_allocated 100 %}%
                             </div>
                         </div>
-                        {% endwith %}
-                        
-                        <div class="mt-3">
+                        <div class="mt-3 d-flex gap-2">
                             <a href="{% url 'task_detail' task_data.task.id %}" class="btn btn-sm btn-outline-secondary">Details</a>
+                            <button type="button" class="btn btn-sm btn-outline-primary log-hours-btn"
+                                    data-bs-toggle="modal" data-bs-target="#logHoursModal"
+                                    data-assignment-id="{{ task_data.assignment.id }}"
+                                    data-task-id="{{ task_data.task.id }}">
+                                <span class="material-symbols-outlined align-middle" style="font-size: 1rem;">schedule</span> Log
+                            </button>
                         </div>
                     </div>
                 </div>
             {% empty %}
-                <div class="text-center py-4 text-muted">
-                    <em>No tasks in this category</em>
-                </div>
+                <div class="empty-state py-4"><span class="material-symbols-outlined">inbox</span><p class="empty-state-text">No tasks here</p></div>
             {% endfor %}
         </div>
     </div>
-    
+
     <!-- Completed Column -->
     <div class="col-md-3 dashboard-column">
-        <div class="status-header completed-header">
-            <strong>Completed</strong> ({{ tasks_by_status.completed|length }})
+        <div class="status-header">
+            <span><strong>Completed</strong></span>
+            <span class="col-count" data-count-for="completed">{{ tasks_by_status.completed|length }}</span>
         </div>
-        
-        <div class="task-container" id="completed" 
-             ondragover="event.preventDefault();" 
-             ondrop="drop(event, 'completed')">
+        <div class="col-rail rail-completed"></div>
+        <div class="task-container" id="completed" data-status="completed">
             {% for task_data in tasks_by_status.completed %}
-                <div class="card" id="task-{{ task_data.task.id }}" 
-                     draggable="true" 
-                     ondragstart="drag(event, {{ task_data.task.id }})" 
+                <div class="card task-card mb-2" id="task-{{ task_data.task.id }}"
+                     draggable="true"
+                     ondragstart="drag(event, {{ task_data.task.id }})"
                      data-task-id="{{ task_data.task.id }}"
+                     data-task-title="{{ task_data.task.title }}"
+                     data-assignment-id="{{ task_data.assignment.id }}"
                      data-current-status="completed">
                     <div class="card-body">
-                        <h5 class="card-title">{{ task_data.task.title }}</h5>
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <h5 class="card-title mb-0">{{ task_data.task.title }}</h5>
+                            <span class="badge-status is-done">Completed</span>
+                        </div>
                         <h6 class="card-subtitle mb-2 text-muted">{{ task_data.project.title }}</h6>
-                        
                         <div class="d-flex justify-content-between mt-2">
-                            <small>Hours: {{ task_data.hours_worked|floatformat:1 }} / {{ task_data.hours_allocated }}</small>
+                            <small>Hours: <span class="task-hours-worked">{{ task_data.hours_worked|floatformat:1 }}</span> / <span class="task-hours-allocated">{{ task_data.hours_allocated }}</span></small>
                         </div>
-                        
                         <div class="progress hours-progress mt-2">
-                            <div class="progress-bar bg-success" role="progressbar" style="width: 100%;" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100">100%</div>
+                            <div class="progress-bar bg-success task-progress" role="progressbar" style="width: 100%;" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100">100%</div>
                         </div>
-                        
-                        <div class="mt-3">
+                        <div class="mt-3 d-flex gap-2">
                             <a href="{% url 'task_detail' task_data.task.id %}" class="btn btn-sm btn-outline-secondary">Details</a>
+                            <button type="button" class="btn btn-sm btn-outline-primary log-hours-btn"
+                                    data-bs-toggle="modal" data-bs-target="#logHoursModal"
+                                    data-assignment-id="{{ task_data.assignment.id }}"
+                                    data-task-id="{{ task_data.task.id }}">
+                                <span class="material-symbols-outlined align-middle" style="font-size: 1rem;">schedule</span> Log
+                            </button>
                         </div>
                     </div>
                 </div>
             {% empty %}
-                <div class="text-center py-4 text-muted">
-                    <em>No tasks in this category</em>
-                </div>
+                <div class="empty-state py-4"><span class="material-symbols-outlined">inbox</span><p class="empty-state-text">No tasks here</p></div>
             {% endfor %}
         </div>
     </div>
-    
+
     <!-- Blocked Column -->
     <div class="col-md-3 dashboard-column">
-        <div class="status-header blocked-header">
-            <strong>Blocked</strong> ({{ tasks_by_status.blocked|length }})
+        <div class="status-header">
+            <span><strong>Blocked</strong></span>
+            <span class="col-count" data-count-for="blocked">{{ tasks_by_status.blocked|length }}</span>
         </div>
-        
-        <div class="task-container" id="blocked" 
-             ondragover="event.preventDefault();" 
-             ondrop="drop(event, 'blocked')">
+        <div class="col-rail rail-blocked"></div>
+        <div class="task-container" id="blocked" data-status="blocked">
             {% for task_data in tasks_by_status.blocked %}
-                <div class="card" id="task-{{ task_data.task.id }}" 
-                     draggable="true" 
-                     ondragstart="drag(event, {{ task_data.task.id }})" 
+                <div class="card task-card mb-2" id="task-{{ task_data.task.id }}"
+                     draggable="true"
+                     ondragstart="drag(event, {{ task_data.task.id }})"
                      data-task-id="{{ task_data.task.id }}"
+                     data-task-title="{{ task_data.task.title }}"
+                     data-assignment-id="{{ task_data.assignment.id }}"
                      data-current-status="blocked">
                     <div class="card-body">
-                        <h5 class="card-title">{{ task_data.task.title }}</h5>
-                        <h6 class="card-subtitle mb-2 text-muted">{{ task_data.project.title }}</h6>
-                        
-                        <div class="d-flex justify-content-between mt-2">
-                            <small>Hours: {{ task_data.hours_worked|floatformat:1 }} / {{ task_data.hours_allocated }}</small>
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <h5 class="card-title mb-0">{{ task_data.task.title }}</h5>
+                            <span class="badge-status is-blocked">Blocked</span>
                         </div>
-                        
-                        {% with percentage=task_data.hours_worked|floatformat:0|default:0 %}
+                        <h6 class="card-subtitle mb-2 text-muted">{{ task_data.project.title }}</h6>
+                        <div class="d-flex justify-content-between mt-2">
+                            <small>Hours: <span class="task-hours-worked">{{ task_data.hours_worked|floatformat:1 }}</span> / <span class="task-hours-allocated">{{ task_data.hours_allocated }}</span></small>
+                        </div>
                         <div class="progress hours-progress mt-2">
-                            <div class="progress-bar bg-danger" role="progressbar" 
-                                 style="width: {% widthratio task_data.hours_worked task_data.hours_allocated 100 %}%;" 
-                                 aria-valuenow="{{ percentage }}" 
-                                 aria-valuemin="0" 
-                                 aria-valuemax="100">
+                            <div class="progress-bar bg-danger task-progress" role="progressbar"
+                                 style="width: {% widthratio task_data.hours_worked task_data.hours_allocated 100 %}%;"
+                                 aria-valuenow="{% widthratio task_data.hours_worked task_data.hours_allocated 100 %}"
+                                 aria-valuemin="0" aria-valuemax="100">
                                 {% widthratio task_data.hours_worked task_data.hours_allocated 100 %}%
                             </div>
                         </div>
-                        {% endwith %}
-                        
-                        <div class="mt-3">
+                        <div class="mt-3 d-flex gap-2">
                             <a href="{% url 'task_detail' task_data.task.id %}" class="btn btn-sm btn-outline-secondary">Details</a>
+                            <button type="button" class="btn btn-sm btn-outline-primary log-hours-btn"
+                                    data-bs-toggle="modal" data-bs-target="#logHoursModal"
+                                    data-assignment-id="{{ task_data.assignment.id }}"
+                                    data-task-id="{{ task_data.task.id }}">
+                                <span class="material-symbols-outlined align-middle" style="font-size: 1rem;">schedule</span> Log
+                            </button>
                         </div>
                     </div>
                 </div>
             {% empty %}
-                <div class="text-center py-4 text-muted">
-                    <em>No tasks in this category</em>
-                </div>
+                <div class="empty-state py-4"><span class="material-symbols-outlined">inbox</span><p class="empty-state-text">No tasks here</p></div>
             {% endfor %}
         </div>
     </div>
 </div>
 
-<!-- Previous Projects -->
-{% if previous_projects %}
-<div class="row mt-5">
-    <div class="col-md-12">
-        <h4 class="mb-3">Previous Projects</h4>
-        <div class="card">
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Project</th>
-                                <th>Description</th>
-                                <th>Timeline</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for project in previous_projects %}
-                                <tr>
-                                    <td>{{ project.title }}</td>
-                                    <td>{{ project.description|truncatechars:100 }}</td>
-                                    <td>
-                                        {% if project.start_date and project.end_date %}
-                                            {{ project.start_date|date:"M j, Y" }} - {{ project.end_date|date:"M j, Y" }}
-                                        {% else %}
-                                            <em>No dates specified</em>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        <a href="{% url 'project_detail' project.id %}" class="btn btn-sm btn-outline-primary">View</a>
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+<!-- ===================== SECONDARY CONTENT (below the board) ===================== -->
+<ul class="nav nav-tabs mt-4" id="dashboardTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="tab-approvals-btn" data-bs-toggle="tab" data-bs-target="#tab-approvals" type="button" role="tab">
+            Approvals
+            {% if approval_tasks_count %}<span class="badge-status is-review ms-1">{{ approval_tasks_count }}</span>{% endif %}
+        </button>
+    </li>
+    {% if skill_gaps %}
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-skills-btn" data-bs-toggle="tab" data-bs-target="#tab-skills" type="button" role="tab">
+            Skill Gaps <span class="badge-status is-blocked ms-1">{{ skill_gaps|length }}</span>
+        </button>
+    </li>
+    {% endif %}
+    {% if previous_projects %}
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-projects-btn" data-bs-toggle="tab" data-bs-target="#tab-projects" type="button" role="tab">
+            Previous Projects
+        </button>
+    </li>
+    {% endif %}
+</ul>
+
+<div class="tab-content border border-top-0 rounded-bottom p-3 mb-4" id="dashboardTabsContent">
+    <!-- Approval Tasks -->
+    <div class="tab-pane fade show active" id="tab-approvals" role="tabpanel">
+        {% if pending_approval_tasks %}
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0"><span class="material-symbols-outlined align-middle me-1">task_alt</span>Pending Approval Tasks</h5>
+            <a href="{% url 'approval_task_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+        </div>
+        <div class="row">
+            {% for task in pending_approval_tasks|slice:":4" %}
+            <div class="col-md-6 mb-3">
+                <div class="card approval-task-card {% if task.is_overdue %}overdue-task{% elif task.priority == 'urgent' %}urgent-task{% endif %}">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="card-title mb-0">{{ task.title }}</h6>
+                            <span class="badge-status {% if task.priority == 'urgent' %}is-review{% elif task.priority == 'high' %}is-blocked{% else %}is-pending{% endif %}">
+                                {{ task.get_priority_display }}
+                            </span>
+                        </div>
+                        <p class="text-muted small mb-2">{{ task.document.title }}</p>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">
+                                Due: {{ task.due_date|date:"M j, Y" }}
+                                {% if task.is_overdue %}<span class="text-danger">(Overdue)</span>{% endif %}
+                            </small>
+                            <a href="{% url 'approval_task_detail' task.id %}" class="btn btn-sm btn-primary">Review</a>
+                        </div>
+                    </div>
                 </div>
             </div>
+            {% endfor %}
+        </div>
+        {% if pending_approval_tasks|length > 4 %}
+        <div class="text-center">
+            <small class="text-muted">{{ pending_approval_tasks|length|add:"-4" }} more approval tasks...</small>
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="empty-state"><span class="material-symbols-outlined">task_alt</span>
+            <p class="empty-state-title">No pending approvals</p>
+            <p class="empty-state-text">You're all caught up.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Skill Gaps -->
+    {% if skill_gaps %}
+    <div class="tab-pane fade" id="tab-skills" role="tabpanel">
+        <h5 class="mb-3">Skill Gaps</h5>
+        <p class="text-muted small">Skills required by your assigned projects/tasks that aren't yet on your profile.</p>
+        <div>
+            {% for skill in skill_gaps %}
+                <span class="skill-gap">{{ skill }}</span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Previous Projects -->
+    {% if previous_projects %}
+    <div class="tab-pane fade" id="tab-projects" role="tabpanel">
+        <h5 class="mb-3">Previous Projects</h5>
+        <div class="table-responsive">
+            <table class="table table-hover data-table">
+                <thead>
+                    <tr><th>Project</th><th>Description</th><th>Timeline</th><th class="row-actions-col">Actions</th></tr>
+                </thead>
+                <tbody>
+                    {% for project in previous_projects %}
+                    <tr>
+                        <td>{{ project.title }}</td>
+                        <td>{{ project.description|truncatechars:100 }}</td>
+                        <td>
+                            {% if project.start_date and project.end_date %}
+                                {{ project.start_date|date:"M j, Y" }} - {{ project.end_date|date:"M j, Y" }}
+                            {% else %}
+                                <em>No dates specified</em>
+                            {% endif %}
+                        </td>
+                        <td class="row-actions">
+                            <a href="{% url 'project_detail' project.id %}" class="btn btn-sm btn-outline-primary">View</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ===================== LOG HOURS MODAL ===================== -->
+<div class="modal fade" id="logHoursModal" tabindex="-1" aria-labelledby="logHoursModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="logHoursForm" method="post" action="{% url 'log_work_hours' person.id %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title" id="logHoursModalLabel">
+                        <span class="material-symbols-outlined align-middle me-1">schedule</span>Log Work Hours
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="logHoursErrors" class="alert alert-danger d-none" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label for="id_task_assignment" class="form-label">Task</label>
+                        <select name="task_assignment" id="id_task_assignment" class="form-select" required>
+                            {% for tdata in tasks_by_status.not_started %}
+                                <option value="{{ tdata.assignment.id }}">{{ tdata.project.title }} — {{ tdata.task.title }}</option>
+                            {% endfor %}
+                            {% for tdata in tasks_by_status.in_progress %}
+                                <option value="{{ tdata.assignment.id }}">{{ tdata.project.title }} — {{ tdata.task.title }}</option>
+                            {% endfor %}
+                            {% for tdata in tasks_by_status.blocked %}
+                                <option value="{{ tdata.assignment.id }}">{{ tdata.project.title }} — {{ tdata.task.title }}</option>
+                            {% endfor %}
+                            {% for tdata in tasks_by_status.completed %}
+                                <option value="{{ tdata.assignment.id }}">{{ tdata.project.title }} — {{ tdata.task.title }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_date" class="form-label">Date</label>
+                        <input type="date" name="date" id="id_date" class="form-control" value="{% now 'Y-m-d' %}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_hours_worked" class="form-label">Hours Worked</label>
+                        <input type="number" name="hours_worked" id="id_hours_worked" class="form-control" step="0.25" min="0" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_notes" class="form-label">Notes</label>
+                        <textarea name="notes" id="id_notes" class="form-control" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <!-- Full-page fallback: this link submits the existing page if JS is unavailable -->
+                    <a href="{% url 'log_work_hours' person.id %}" class="btn btn-outline-secondary me-auto">Open full page</a>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="logHoursSubmit">Log Hours</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
-{% endif %}
+
+<!-- Toast host for AJAX feedback -->
+<div id="dashboard-toasts" aria-live="polite" aria-atomic="true"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    'use strict';
+
+    var STATUSES = ['not_started', 'in_progress', 'completed', 'blocked'];
+
+    // ---- CSRF helper (reads the cookie set by Django) ----
+    function getCsrfToken() {
+        var name = 'csrftoken';
+        if (document.cookie && document.cookie !== '') {
+            var cookies = document.cookie.split(';');
+            for (var i = 0; i < cookies.length; i++) {
+                var cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    return decodeURIComponent(cookie.substring(name.length + 1));
+                }
+            }
+        }
+        // Fallback to a rendered hidden input if the cookie is unavailable.
+        var input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        return input ? input.value : '';
+    }
+
+    // ---- Toast feedback (theme-aware, uses Bootstrap toast) ----
+    function showToast(message, variant) {
+        var host = document.getElementById('dashboard-toasts');
+        if (!host) { return; }
+        var el = document.createElement('div');
+        el.className = 'toast align-items-center text-bg-' + (variant || 'secondary') + ' border-0';
+        el.setAttribute('role', 'alert');
+        el.setAttribute('aria-live', 'assertive');
+        el.setAttribute('aria-atomic', 'true');
+        el.innerHTML =
+            '<div class="d-flex">' +
+                '<div class="toast-body">' + message + '</div>' +
+                '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>' +
+            '</div>';
+        host.appendChild(el);
+        if (window.bootstrap && window.bootstrap.Toast) {
+            var t = new window.bootstrap.Toast(el, { delay: 4000 });
+            t.show();
+            el.addEventListener('hidden.bs.toast', function () { el.remove(); });
+        } else {
+            // Graceful fallback if Bootstrap JS isn't present.
+            setTimeout(function () { el.remove(); }, 4000);
+        }
+    }
+
+    // ============================================================
+    // 1. DRAG AND DROP
+    // ============================================================
+
+    // dragstart writes the task id into the drag payload.
+    window.drag = function (event, taskId) {
+        event.dataTransfer.setData('text/plain', String(taskId));
+        event.dataTransfer.effectAllowed = 'move';
+    };
+
+    function clearDragOver() {
+        document.querySelectorAll('.task-container').forEach(function (c) {
+            c.classList.remove('drag-over');
+        });
+    }
+
+    function moveCardToColumn(card, status) {
+        var container = document.getElementById(status);
+        if (container) { container.appendChild(card); }
+    }
+
+    function updateColumnCounts() {
+        STATUSES.forEach(function (status) {
+            var container = document.getElementById(status);
+            if (!container) { return; }
+            var count = container.querySelectorAll('.task-card').length;
+            var badge = document.querySelector('[data-count-for="' + status + '"]');
+            if (badge) { badge.textContent = count; }
+        });
+    }
+
+    // Recolor / reset the card's progress bar + badge for its new status.
+    function updateTaskCardUI(card, newStatus) {
+        var bar = card.querySelector('.task-progress');
+        var badge = card.querySelector('.badge-status');
+        if (bar) {
+            bar.classList.remove('bg-secondary', 'bg-primary', 'bg-success', 'bg-danger');
+            if (newStatus === 'completed') {
+                bar.classList.add('bg-success');
+                bar.style.width = '100%';
+                bar.setAttribute('aria-valuenow', '100');
+                bar.textContent = '100%';
+            } else if (newStatus === 'not_started') {
+                bar.classList.add('bg-secondary');
+                bar.style.width = '0%';
+                bar.setAttribute('aria-valuenow', '0');
+                bar.textContent = '0%';
+            } else if (newStatus === 'blocked') {
+                bar.classList.add('bg-danger');
+            } else if (newStatus === 'in_progress') {
+                bar.classList.add('bg-primary');
+            }
+        }
+        if (badge) {
+            badge.classList.remove('is-pending', 'is-progress', 'is-done', 'is-blocked');
+            var map = { not_started: 'is-pending', in_progress: 'is-progress', completed: 'is-done', blocked: 'is-blocked' };
+            var label = { not_started: 'Not Started', in_progress: 'In Progress', completed: 'Completed', blocked: 'Blocked' };
+            badge.classList.add(map[newStatus]);
+            badge.textContent = label[newStatus];
+        }
+    }
+
+    // POST the new status to the existing endpoint. callback(true|false).
+    function updateTaskStatus(taskId, newStatus, callback) {
+        fetch('/api/tasks/' + taskId + '/update-status/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken(),
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ status: newStatus })
+        })
+        .then(function (response) {
+            if (!response.ok) { throw new Error('HTTP ' + response.status); }
+            return response.json();
+        })
+        .then(function (data) {
+            // The endpoint returns {success: true, ...} on success.
+            callback(data && data.success !== false);
+        })
+        .catch(function (err) {
+            console.error('Error updating task status:', err);
+            callback(false);
+        });
+    }
+
+    function handleDrop(event, targetStatus) {
+        event.preventDefault();
+        clearDragOver();
+
+        var taskId = event.dataTransfer.getData('text/plain');
+        if (!taskId) { return; }
+
+        var card = document.getElementById('task-' + taskId);
+        if (!card) { return; }
+
+        var sourceStatus = card.getAttribute('data-current-status');
+        if (sourceStatus === targetStatus) { return; }
+
+        // Optimistically move the card, remember where it came from for revert.
+        moveCardToColumn(card, targetStatus);
+        card.setAttribute('data-current-status', targetStatus);
+        updateTaskCardUI(card, targetStatus);
+        updateColumnCounts();
+
+        updateTaskStatus(taskId, targetStatus, function (success) {
+            if (success) {
+                showToast('Task moved to <strong>' + targetStatus.replace('_', ' ') + '</strong>.', 'success');
+            } else {
+                // REVERT: put the card back in its original column and restore its UI.
+                moveCardToColumn(card, sourceStatus);
+                card.setAttribute('data-current-status', sourceStatus);
+                updateTaskCardUI(card, sourceStatus);
+                updateColumnCounts();
+                showToast('Could not save the change. Card reverted.', 'danger');
+            }
+        });
+    }
+
+    // Bind container listeners ONCE at load (dragover/enter/leave/drop).
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.task-container').forEach(function (container) {
+            var status = container.getAttribute('data-status');
+
+            container.addEventListener('dragover', function (e) {
+                e.preventDefault();
+                if (e.dataTransfer) { e.dataTransfer.dropEffect = 'move'; }
+            });
+            container.addEventListener('dragenter', function (e) {
+                e.preventDefault();
+                container.classList.add('drag-over');
+            });
+            container.addEventListener('dragleave', function (e) {
+                // Only clear when actually leaving the container (not entering a child).
+                if (e.target === container && !container.contains(e.relatedTarget)) {
+                    container.classList.remove('drag-over');
+                }
+            });
+            container.addEventListener('drop', function (e) {
+                handleDrop(e, status);
+            });
+        });
+        // Safety: clear any lingering highlight when a drag ends anywhere.
+        document.addEventListener('dragend', clearDragOver);
+    });
+
+    // ============================================================
+    // 2. LOG HOURS — modal (pre-fill + AJAX submit, progressive enhancement)
+    // ============================================================
+    var logModal = document.getElementById('logHoursModal');
+    var logForm = document.getElementById('logHoursForm');
+    var logSelect = document.getElementById('id_task_assignment');
+    var logErrors = document.getElementById('logHoursErrors');
+    var logSubmit = document.getElementById('logHoursSubmit');
+
+    // Pre-fill the task select from whichever control opened the modal.
+    if (logModal) {
+        logModal.addEventListener('show.bs.modal', function (event) {
+            if (logErrors) { logErrors.classList.add('d-none'); logErrors.innerHTML = ''; }
+            var trigger = event.relatedTarget;
+            if (trigger && logSelect) {
+                var assignmentId = trigger.getAttribute('data-assignment-id');
+                if (assignmentId) {
+                    logSelect.value = assignmentId;
+                }
+            }
+        });
+    }
+
+    // Update a single task card's hours + progress bar from the JSON payload.
+    function applyAssignmentUpdate(payload) {
+        if (!payload || !payload.assignment) { return; }
+        var a = payload.assignment;
+        var card = document.getElementById('task-' + a.task_id);
+        if (card) {
+            var worked = card.querySelector('.task-hours-worked');
+            var allocated = card.querySelector('.task-hours-allocated');
+            if (worked) { worked.textContent = (Math.round(a.hours_worked * 10) / 10); }
+            if (allocated) { allocated.textContent = a.hours_allocated; }
+
+            var bar = card.querySelector('.task-progress');
+            var status = card.getAttribute('data-current-status');
+            // Don't override the fixed 0% / 100% bars for not_started / completed.
+            if (bar && status !== 'completed' && status !== 'not_started') {
+                var pct = Math.min(100, Math.round(a.percent));
+                bar.style.width = pct + '%';
+                bar.setAttribute('aria-valuenow', pct);
+                bar.textContent = pct + '%';
+            }
+        }
+        // Update the folded-in summary chips from the person-wide totals.
+        if (payload.totals) {
+            var allocEl = document.getElementById('stat-hours-allocated');
+            var workedEl = document.getElementById('stat-hours-worked');
+            if (allocEl) { allocEl.textContent = payload.totals.total_hours_allocated; }
+            if (workedEl) { workedEl.textContent = (Math.round(payload.totals.total_hours_worked * 10) / 10); }
+        }
+    }
+
+    if (logForm) {
+        logForm.addEventListener('submit', function (e) {
+            // Progressive enhancement: if fetch is unavailable, let the form do a normal POST.
+            if (!window.fetch) { return; }
+            e.preventDefault();
+            if (logErrors) { logErrors.classList.add('d-none'); logErrors.innerHTML = ''; }
+            if (logSubmit) { logSubmit.disabled = true; }
+
+            var formData = new FormData(logForm);
+            fetch(logForm.getAttribute('action'), {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': getCsrfToken()
+                },
+                body: formData
+            })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    return { ok: response.ok, data: data };
+                });
+            })
+            .then(function (result) {
+                if (result.ok && result.data && result.data.ok) {
+                    applyAssignmentUpdate(result.data);
+                    if (window.bootstrap && window.bootstrap.Modal) {
+                        var inst = window.bootstrap.Modal.getInstance(logModal) || new window.bootstrap.Modal(logModal);
+                        inst.hide();
+                    }
+                    logForm.reset();
+                    showToast(result.data.message || 'Work hours logged.', 'success');
+                } else {
+                    // Render field errors inline; keep the modal open.
+                    var msg = (result.data && result.data.message) || 'Could not log hours.';
+                    if (logErrors) {
+                        var html = msg;
+                        if (result.data && result.data.errors) {
+                            html += '<ul class="mb-0 mt-1">';
+                            Object.keys(result.data.errors).forEach(function (field) {
+                                var errs = result.data.errors[field];
+                                (Array.isArray(errs) ? errs : [errs]).forEach(function (err) {
+                                    var text = (err && err.message) ? err.message : err;
+                                    html += '<li>' + field + ': ' + text + '</li>';
+                                });
+                            });
+                            html += '</ul>';
+                        }
+                        logErrors.innerHTML = html;
+                        logErrors.classList.remove('d-none');
+                    }
+                }
+            })
+            .catch(function (err) {
+                console.error('Error logging hours:', err);
+                showToast('Network error logging hours.', 'danger');
+            })
+            .finally(function () {
+                if (logSubmit) { logSubmit.disabled = false; }
+            });
+        });
+    }
+})();
+</script>
 {% endblock %}

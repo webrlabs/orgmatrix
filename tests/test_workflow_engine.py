@@ -13,14 +13,16 @@ import pytest
 
 from app.workflow_engine import WorkflowExecutionEngine
 from app.models import WorkflowAssignment, ApprovalTask
-from app.enhanced_workflow_models import StepExecutionLog, EnhancedWorkflowExecution
+from app.enhanced_workflow_models import StepExecutionLog
 
 pytestmark = pytest.mark.django_db
 
 
 def _step_log(execution, step_order):
+    # After the execution merge, a "run" is a DocumentWorkflowInstance and step
+    # logs hang off it directly.
     return StepExecutionLog.objects.get(
-        workflow_execution=execution, step_order=step_order
+        workflow_instance=execution, step_order=step_order
     )
 
 
@@ -53,7 +55,6 @@ def test_happy_path_ai_then_approval_completes(workflow_instance, stub_llm, pers
 
     # Approve the assignment via a fresh engine instance (as the view would).
     approve_engine = WorkflowExecutionEngine(workflow_instance.id)
-    approve_engine.execution = EnhancedWorkflowExecution.objects.get(id=execution.id)
     approve_engine.handle_approval_result(assignment.id, approved=True, comments="LGTM")
 
     # Approval task closed out.
@@ -106,7 +107,6 @@ def test_rejecting_required_approval_fails_execution(workflow_instance, stub_llm
     )
 
     reject_engine = WorkflowExecutionEngine(workflow_instance.id)
-    reject_engine.execution = EnhancedWorkflowExecution.objects.get(id=execution.id)
     reject_engine.handle_approval_result(
         assignment.id, approved=False, comments="Needs work"
     )

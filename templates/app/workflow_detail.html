@@ -7,164 +7,138 @@
 
 {% block extra_css %}
 <style>
-    .workflow-header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        padding: 2rem;
-        border-radius: 0.5rem;
-        margin-bottom: 2rem;
-    }
-    
     .step-card {
-        border-left: 4px solid #007bff;
-        margin-bottom: 1rem;
-        transition: all 0.3s ease;
+        border-left: 3px solid var(--color-primary);
+        margin-bottom: 0.75rem;
     }
-    
-    .step-card:hover {
-        transform: translateX(5px);
-        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-    }
-    
+
     .step-number {
-        background-color: #007bff;
-        color: white;
+        background: var(--color-primary);
+        color: var(--color-on-primary);
         border-radius: 50%;
         width: 30px;
         height: 30px;
+        flex: 0 0 30px;
         display: flex;
         align-items: center;
         justify-content: center;
         font-weight: bold;
         margin-right: 1rem;
     }
-    
-    .workflow-stats {
-        background-color: #f8f9fa;
-        border-radius: 0.5rem;
-        padding: 1.5rem;
-        margin-bottom: 2rem;
-    }
-    
-    .instance-card {
-        border-left: 3px solid #6c757d;
-        margin-bottom: 1rem;
-    }
-    
-    .instance-pending {
-        border-left-color: #ffc107;
-    }
-    
-    .instance-completed {
-        border-left-color: #28a745;
-    }
-    
-    .instance-rejected {
-        border-left-color: #dc3545;
-    }
-    
+
     .routing-type-display {
-        background-color: #e9ecef;
-        padding: 0.5rem 1rem;
+        background: var(--color-surface-container);
+        padding: 0.4rem 1rem;
         border-radius: 0.25rem;
-        font-weight: 500;
+        font-weight: 600;
+        display: inline-block;
     }
+
+    .instance-card {
+        border-left: 3px solid var(--color-outline-variant);
+        margin-bottom: 0.5rem;
+    }
+    .instance-completed { border-left-color: var(--color-primary); }
+    .instance-rejected { border-left-color: var(--color-error); }
+    .instance-pending { border-left-color: var(--color-outline-variant); }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid">
     <!-- Workflow Header -->
-    <div class="workflow-header">
-        <div class="row align-items-center">
-            <div class="col-md-8">
-                <h2 class="mb-2">{{ workflow.name }}</h2>
-                {% if workflow.description %}
-                    <p class="mb-0">{{ workflow.description }}</p>
-                {% endif %}
-            </div>
-            <div class="col-md-4 text-md-right">
-                <span class="badge badge-{% if workflow.is_active %}success{% else %}secondary{% endif %} badge-lg">
-                    {% if workflow.is_active %}Active{% else %}Inactive{% endif %}
-                </span>
-            </div>
+    <div class="page-header-slim">
+        <div>
+            <h1 class="page-title">{{ workflow.name }}</h1>
+            {% if workflow.description %}
+                <p class="page-subtitle">{{ workflow.description }}</p>
+            {% endif %}
+        </div>
+        <div class="page-header-actions">
+            <span class="badge-status {% if workflow.is_active %}is-active{% else %}is-cancelled{% endif %}">
+                {% if workflow.is_active %}Active{% else %}Inactive{% endif %}
+            </span>
         </div>
     </div>
 
     <!-- Workflow Statistics -->
-            <div class="workflow-stats">
-                <h5 class="mb-3"><i class="fas fa-chart-bar mr-2"></i>Workflow Statistics</h5>
-                <div class="row text-center">
-                    <div class="col-md-3">
-                        <div class="h4 text-primary">{{ steps|length }}</div>
-                        <small class="text-muted">Workflow Steps</small>
+    <div class="card mb-3">
+        <div class="card-header">
+            <h5 class="mb-0"><span class="material-symbols-outlined align-middle">bar_chart</span> Workflow Statistics</h5>
+        </div>
+        <div class="card-body">
+            <div class="row text-center">
+                <div class="col-md-3">
+                    <div class="h4 text-primary">{{ steps|length }}</div>
+                    <small class="text-muted">Workflow Steps</small>
+                </div>
+                <div class="col-md-3">
+                    <div class="h4 text-info">{{ recent_instances|length }}</div>
+                    <small class="text-muted">Total Uses</small>
+                </div>
+                <div class="col-md-3">
+                    <div class="h4 text-success">
+                        {% with completed_count=recent_instances|length %}{{ completed_count }}{% endwith %}
                     </div>
-                    <div class="col-md-3">
-                        <div class="h4 text-info">{{ recent_instances|length }}</div>
-                        <small class="text-muted">Total Uses</small>
+                    <small class="text-muted">Recent Activity</small>
+                </div>
+                <div class="col-md-3">
+                    <div class="routing-type-display">
+                        {{ workflow.get_routing_type_display }}
                     </div>
-                    <div class="col-md-3">
-                        <div class="h4 text-success">
-                            {% with completed_count=recent_instances|length %}{{ completed_count }}{% endwith %}
-                        </div>
-                        <small class="text-muted">Recent Activity</small>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="routing-type-display">
-                            {{ workflow.get_routing_type_display }}
-                        </div>
-                        <small class="text-muted">Routing Type</small>
-                    </div>
+                    <div><small class="text-muted">Routing Type</small></div>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <!-- Workflow Steps -->
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-list-ol mr-2"></i>Workflow Steps</h5>
-                </div>
-                <div class="card-body">
-                    {% if steps %}
-                        {% for step in steps %}
-                        <div class="step-card card">
-                            <div class="card-body">
-                                <div class="d-flex align-items-center">
-                                    <div class="step-number">{{ step.step_order }}</div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">{{ step.name }}</h6>
-                                        {% if step.description %}
-                                            <p class="text-muted small mb-2">{{ step.description }}</p>
-                                        {% endif %}
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <small class="text-muted">Role:</small>
-                                                <span class="badge badge-secondary">{{ step.role|default:"Any User" }}</span>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <small class="text-muted">Auto-assign:</small>
-                                                <span class="badge badge-{% if step.auto_assign %}success{% else %}warning{% endif %}">
-                                                    {% if step.auto_assign %}Yes{% else %}Manual{% endif %}
-                                                </span>
-                                            </div>
-                                        </div>
+    <!-- Workflow Steps -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0"><span class="material-symbols-outlined align-middle">format_list_numbered</span> Workflow Steps</h5>
+        </div>
+        <div class="card-body">
+            {% if steps %}
+                {% for step in steps %}
+                <div class="step-card card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="step-number">{{ step.step_order }}</div>
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1">{{ step.name }}</h6>
+                                {% if step.description %}
+                                    <p class="text-muted small mb-2">{{ step.description }}</p>
+                                {% endif %}
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <small class="text-muted">Role:</small>
+                                        <span class="badge-status is-pending">{{ step.role|default:"Any User" }}</span>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <small class="text-muted">Auto-assign:</small>
+                                        <span class="badge-status {% if step.auto_assign %}is-active{% else %}is-review{% endif %}">
+                                            {% if step.auto_assign %}Yes{% else %}Manual{% endif %}
+                                        </span>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        {% endfor %}
-                    {% else %}
-                        <div class="text-center py-4">
-                            <i class="fas fa-info-circle fa-2x text-muted mb-3"></i>
-                            <h6>No Steps Defined</h6>
-                            <p class="text-muted">This workflow doesn't have any steps configured yet.</p>
-                        </div>
-                    {% endif %}
+                    </div>
                 </div>
-            </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">
+                    <span class="material-symbols-outlined">info</span>
+                    <p class="empty-state-title">No Steps Defined</p>
+                    <p class="empty-state-text">This workflow doesn't have any steps configured yet.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
 
     <!-- Workflow Information -->
-    <div class="card mt-4">
-        <div class="card-header"><i class="fas fa-info-circle mr-2"></i>Workflow Information</div>
+    <div class="card mt-3">
+        <div class="card-header"><span class="material-symbols-outlined align-middle">info</span> Workflow Information</div>
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-3">
@@ -181,7 +155,7 @@
                 </div>
                 <div class="col-md-3">
                     <small class="text-muted">Routing Type:</small><br>
-                    <span class="badge badge-{% if workflow.routing_type == 'series' %}primary{% elif workflow.routing_type == 'parallel' %}info{% else %}warning{% endif %}">
+                    <span class="badge-status {% if workflow.routing_type == 'series' %}is-progress{% elif workflow.routing_type == 'parallel' %}is-review{% else %}is-pending{% endif %}">
                         {{ workflow.get_routing_type_display }}
                     </span>
                 </div>
@@ -191,8 +165,8 @@
 
     <!-- Recent Activity -->
     {% if recent_instances %}
-    <div class="card mt-4">
-        <div class="card-header"><i class="fas fa-clock mr-2"></i>Recent Activity</div>
+    <div class="card mt-3">
+        <div class="card-header"><span class="material-symbols-outlined align-middle">schedule</span> Recent Activity</div>
         <div class="card-body">
             {% for instance in recent_instances %}
             <div class="instance-card card instance-{{ instance.status }}">
@@ -202,8 +176,8 @@
                             <h6 class="mb-1">{{ instance.document.title|truncatechars:30 }}</h6>
                             <small class="text-muted">{{ instance.initiated_by.name }}</small>
                         </div>
-                        <div class="text-right">
-                            <span class="badge badge-{% if instance.status == 'completed' %}success{% elif instance.status == 'rejected' %}danger{% else %}warning{% endif %}">
+                        <div class="text-end">
+                            <span class="badge-status {% if instance.status == 'completed' %}is-done{% elif instance.status == 'rejected' %}is-blocked{% else %}is-review{% endif %}">
                                 {{ instance.get_status_display }}
                             </span>
                             <br>

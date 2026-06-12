@@ -438,3 +438,239 @@ a:hover { color: var(--color-primary-container); }
   border-color: var(--color-outline-variant) !important;
   color: var(--color-on-surface) !important;
 }
+
+/* ============================================================
+   === UX overhaul: shared utilities ===
+   Theme-aware (light + dark via existing CSS variables) building
+   blocks the rest of the team consumes. Unifies the "two visual
+   eras" and increases information density. NEVER hardcodes color
+   for surfaces/text — only soft tints derive from accent hues so
+   status pills read in both themes.
+   ============================================================ */
+
+/* ---------- 1. Canonical status-badge system ----------
+   ONE pill palette replacing ad-hoc #fff3cd / .bg-warning usage.
+   Usage:  <span class="badge-status is-active">Active</span>
+   Combine .badge-status with exactly ONE state modifier. */
+.badge-status {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .2rem .55rem;
+  font-size: .72rem; font-weight: 700; line-height: 1.2;
+  letter-spacing: .02em; text-transform: uppercase; white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  /* sensible neutral default so an un-modified pill still reads */
+  background: var(--color-surface-container-high);
+  color: var(--color-on-surface-variant);
+  border-color: var(--color-outline-variant);
+}
+.badge-status .material-symbols-outlined { font-size: 14px; }
+
+/* Pending / queued — neutral, low emphasis */
+.badge-status.is-pending {
+  background: var(--color-surface-container-high);
+  color: var(--color-on-surface-variant);
+  border-color: var(--color-outline-variant);
+}
+/* Active — accent (lime) */
+.badge-status.is-active {
+  background: rgba(153,204,51,.16);
+  color: var(--color-primary);
+  border-color: rgba(153,204,51,.40);
+}
+/* In progress — informational blue */
+.badge-status.is-progress {
+  background: rgba(120,190,255,.16);
+  color: #acd4ff;
+  border-color: rgba(120,190,255,.40);
+}
+/* Review — tertiary/violet (review needed) */
+.badge-status.is-review {
+  background: rgba(255,193,7,.16);
+  color: #ffd479;
+  border-color: rgba(255,193,7,.40);
+}
+/* Done — success green */
+.badge-status.is-done {
+  background: rgba(153,204,51,.16);
+  color: var(--color-primary);
+  border-color: rgba(153,204,51,.40);
+}
+/* Blocked — error/red */
+.badge-status.is-blocked {
+  background: rgba(255,120,110,.16);
+  color: var(--color-error);
+  border-color: rgba(255,120,110,.40);
+}
+/* Cancelled — muted, struck-through feel */
+.badge-status.is-cancelled {
+  background: var(--color-surface-container);
+  color: var(--color-on-surface-variant);
+  border-color: var(--color-outline-variant);
+  opacity: .8;
+}
+/* Light-theme contrast fixes: deepen the tinted text so pills stay
+   readable on light surfaces while keeping the same hue family. */
+[data-theme="light"] .badge-status.is-progress { color: #0b4a7a; border-color: rgba(11,74,122,.30); background: rgba(120,190,255,.22); }
+[data-theme="light"] .badge-status.is-review   { color: #6b5200; border-color: rgba(107,82,0,.30); background: rgba(255,193,7,.22); }
+[data-theme="light"] .badge-status.is-active,
+[data-theme="light"] .badge-status.is-done     { color: var(--color-primary); border-color: rgba(73,104,0,.35); background: rgba(73,104,0,.12); }
+[data-theme="light"] .badge-status.is-blocked  { color: var(--color-error); border-color: rgba(186,26,26,.30); background: rgba(186,26,26,.10); }
+
+/* ---------- 2. Grouped form sections ----------
+   Break long single-column forms into labeled cards.
+   <div class="form-section">
+     <div class="form-section-title">Contact</div>
+     <div class="form-grid"> ...fields... </div>
+   </div> */
+.form-section {
+  background: var(--color-surface-container-low);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: .6rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.form-section-title {
+  display: flex; align-items: center; gap: .5rem;
+  font-family: 'Public Sans', sans-serif; font-weight: 700;
+  font-size: .95rem; color: var(--color-on-surface);
+  padding-bottom: .65rem; margin-bottom: 1rem;
+  border-bottom: 1px solid var(--color-outline-variant);
+}
+.form-section-title .material-symbols-outlined { font-size: 19px; color: var(--color-primary); }
+/* Two-column field grid that collapses to one column when narrow.
+   Children (typically .mb-3 / partial field cells) flow into cols. */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1.25rem;
+}
+.form-grid > * { min-width: 0; }
+/* A child can opt to span the full width of the grid. */
+.form-grid .form-grid-full { grid-column: 1 / -1; }
+@media (max-width: 767.98px) {
+  .form-grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- 3. Slim page header ----------
+   Replaces tall #667eea->#764ba2 gradient hero banners.
+   <div class="page-header-slim">
+     <div><h1 class="page-title">Projects</h1>
+          <p class="page-subtitle">12 active</p></div>
+     <div class="page-header-actions"> ...buttons... </div>
+   </div> */
+.page-header-slim {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: .75rem;
+  padding-bottom: .85rem; margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--color-outline-variant);
+}
+.page-header-slim .page-title {
+  font-family: 'Public Sans', sans-serif; font-weight: 800;
+  font-size: 1.5rem; line-height: 1.15; margin: 0;
+  color: var(--color-on-surface); letter-spacing: -.01em;
+}
+.page-header-slim .page-subtitle {
+  margin: .15rem 0 0; font-size: .85rem; color: var(--color-on-surface-variant);
+}
+.page-header-slim .page-header-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+}
+
+/* ---------- 4. Empty state ----------
+   Centered, muted placeholder for empty lists.
+   <div class="empty-state">
+     <span class="material-symbols-outlined">inbox</span>
+     <p class="empty-state-title">No projects yet</p>
+     <p class="empty-state-text">Create one to get started.</p>
+   </div> */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: .35rem;
+  padding: 2.75rem 1.5rem; color: var(--color-on-surface-variant);
+}
+.empty-state .material-symbols-outlined {
+  font-size: 44px; color: var(--color-outline); margin-bottom: .35rem;
+  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 40;
+}
+.empty-state .empty-state-title {
+  margin: 0; font-family: 'Public Sans', sans-serif; font-weight: 700;
+  font-size: 1rem; color: var(--color-on-surface);
+}
+.empty-state .empty-state-text { margin: 0; font-size: .88rem; }
+
+/* ---------- 5. Dense data table + toolbar + row actions ----------
+   <div class="toolbar"> ...search / filters / bulk actions... </div>
+   <table class="data-table"> ... <th class="sortable">Name</th> ... </table>
+   Per-row buttons: <td><div class="row-actions"> ...btns... </div></td> */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-on-surface);
+  font-size: .88rem;
+  background: transparent;
+}
+.data-table thead th {
+  background: var(--color-surface-container);
+  color: var(--color-on-surface-variant);
+  text-transform: uppercase; font-size: .68rem; letter-spacing: .06em; font-weight: 700;
+  text-align: left;
+  padding: .5rem .7rem;
+  border-bottom: 2px solid var(--color-outline-variant);
+  white-space: nowrap;
+}
+.data-table tbody td {
+  padding: .45rem .7rem;            /* tighter than default Bootstrap */
+  border-bottom: 1px solid var(--color-outline-variant);
+  vertical-align: middle;
+}
+.data-table tbody tr:hover { background: var(--color-surface-container); }
+.data-table tbody tr:last-child td { border-bottom: none; }
+/* Sortable header affordance: a clickable header that shows a caret. */
+.data-table th.sortable { cursor: pointer; user-select: none; }
+.data-table th.sortable > a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: .25rem; }
+.data-table th.sortable::after {
+  content: 'unfold_more';
+  font-family: 'Material Symbols Outlined';
+  font-size: 15px; line-height: 1; margin-left: .25rem;
+  vertical-align: middle; opacity: .5;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+.data-table th.sortable:hover::after { opacity: .9; }
+/* Active sort direction (apply .sort-asc / .sort-desc to the th). */
+.data-table th.sortable.sort-asc::after  { content: 'arrow_upward';   opacity: 1; color: var(--color-primary); }
+.data-table th.sortable.sort-desc::after { content: 'arrow_downward'; opacity: 1; color: var(--color-primary); }
+
+/* Right-aligned per-row action cluster (table row OR card). */
+.row-actions {
+  display: inline-flex; align-items: center; justify-content: flex-end;
+  gap: .35rem; flex-wrap: nowrap;
+}
+.data-table td:has(.row-actions),
+.data-table th.row-actions-col { text-align: right; white-space: nowrap; width: 1%; }
+
+/* Filter / search / bulk-action bar above a list. */
+.toolbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .6rem;
+  padding: .65rem .75rem; margin-bottom: 1rem;
+  background: var(--color-surface-container-low);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: .5rem;
+}
+.toolbar .toolbar-search { flex: 1 1 220px; min-width: 160px; }
+.toolbar .toolbar-spacer { flex: 1 1 auto; }   /* push trailing items right */
+.toolbar > form { display: contents; }          /* let a wrapping form lay flat */
+
+/* ---------- 6. Density pass ----------
+   Modest tightening for a data tool (not cramped). Keeps existing
+   component looks intact. */
+.app-main { padding: 1.4rem 1.5rem 1.75rem; }
+@media (max-width: 991.98px) {
+  .app-main { padding: 1.1rem .9rem 1.5rem; }
+}
+.card { margin-bottom: 1.15rem; }
+/* Opt-in extra-compact card body for dense panels. */
+.card.card-compact > .card-body { padding: .85rem 1rem; }
+/* Sensible default textarea height so per-template JS need not set it. */
+textarea.form-control { min-height: 7.5rem; }
+textarea.form-control.textarea-sm { min-height: 4.5rem; }

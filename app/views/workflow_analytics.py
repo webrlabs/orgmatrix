@@ -7,9 +7,9 @@ from django.shortcuts import redirect
 from django.db.models import Count, Avg, Sum, F, Q
 from django.utils import timezone
 
-from ..models import DocumentWorkflow, WorkflowAssignment
+from ..models import DocumentWorkflow, WorkflowAssignment, DocumentWorkflowInstance
 from ..enhanced_workflow_models import (
-    EnhancedWorkflowExecution, StepExecutionLog, AIActionResult, WorkflowAnalytics
+    StepExecutionLog, AIActionResult, WorkflowAnalytics
 )
 
 logger = logging.getLogger(__name__)
@@ -51,9 +51,9 @@ class EnhancedWorkflowAnalyticsView(LoginRequiredMixin, DetailView):
 
         context['analytics'] = analytics
 
-        # Get recent executions for this workflow
-        context['recent_executions'] = EnhancedWorkflowExecution.objects.filter(
-            workflow_instance__workflow=self.object
+        # Get recent runs for this workflow
+        context['recent_executions'] = DocumentWorkflowInstance.objects.filter(
+            workflow=self.object, started_at__isnull=False
         ).order_by('-started_at')[:10]
 
         # Calculate step success/failure rates
@@ -62,7 +62,7 @@ class EnhancedWorkflowAnalyticsView(LoginRequiredMixin, DetailView):
 
         for step in steps:
             step_logs = StepExecutionLog.objects.filter(
-                workflow_execution__workflow_instance__workflow=self.object,
+                workflow_instance__workflow=self.object,
                 step=step
             )
 
@@ -107,7 +107,7 @@ class EnhancedWorkflowAnalyticsView(LoginRequiredMixin, DetailView):
         ai_steps = self.object.steps.filter(step_type='ai_action')
         if ai_steps.exists():
             ai_results = AIActionResult.objects.filter(
-                step_execution__workflow_execution__workflow_instance__workflow=self.object
+                step_execution__workflow_instance__workflow=self.object
             )
 
             context['ai_stats'] = {
@@ -203,8 +203,8 @@ class EnhancedWorkflowAnalyticsView(LoginRequiredMixin, DetailView):
         end_date = timezone.now()
         start_date = end_date - datetime.timedelta(days=30)
 
-        executions = EnhancedWorkflowExecution.objects.filter(
-            workflow_instance__workflow=self.object,
+        executions = DocumentWorkflowInstance.objects.filter(
+            workflow=self.object,
             started_at__gte=start_date,
             started_at__lte=end_date
         )

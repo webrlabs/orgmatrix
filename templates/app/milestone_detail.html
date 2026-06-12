@@ -16,12 +16,105 @@
         <div class="mb-3"><strong>Project:</strong> <a href="{% url 'project_detail' milestone.project.id %}">{{ milestone.project.title }}</a></div>
         <div class="mb-3"><strong>Description:</strong><p class="mt-1 mb-0">{{ milestone.description|linebreaksbr|default:"No description provided." }}</p></div>
         <div class="mb-3"><strong>Date:</strong> {{ milestone.date|date:"F j, Y" }}</div>
-        <div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
             <strong>Status:</strong>
-            {% if milestone.completed %}<span class="badge bg-success">Completed</span>
-            {% elif milestone.is_overdue %}<span class="badge bg-danger">Overdue</span>
-            {% else %}<span class="badge bg-secondary">Pending</span>{% endif %}
+            {# Progressive enhancement: the form POSTs to milestone_toggle. With JS the toggle
+               updates the badge in place via fetch; without JS it performs a full-page POST
+               and re-renders this page with the new state. #}
+            <form id="milestoneToggleForm"
+                  method="post"
+                  action="{% url 'milestone_toggle' milestone.id %}"
+                  data-overdue="{% if milestone.is_overdue %}1{% else %}0{% endif %}"
+                  class="d-inline-flex align-items-center gap-2 mb-0">
+                {% csrf_token %}
+                <span id="milestoneStatusBadge"
+                      class="badge-status
+                      {% if milestone.completed %}is-done
+                      {% elif milestone.is_overdue %}is-blocked
+                      {% else %}is-pending{% endif %}">
+                    {% if milestone.completed %}Completed{% elif milestone.is_overdue %}Overdue{% else %}Pending{% endif %}
+                </span>
+                <button type="submit" class="btn btn-sm {% if milestone.completed %}btn-outline-secondary{% else %}btn-outline-success{% endif %}" id="milestoneToggleBtn">
+                    <span class="material-symbols-outlined align-middle me-1" id="milestoneToggleIcon">{% if milestone.completed %}undo{% else %}check_circle{% endif %}</span>
+                    <span id="milestoneToggleLabel">{% if milestone.completed %}Reopen{% else %}Mark complete{% endif %}</span>
+                </button>
+            </form>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var form = document.getElementById('milestoneToggleForm');
+    if (!form) { return; }
+    var btn = document.getElementById('milestoneToggleBtn');
+    var icon = document.getElementById('milestoneToggleIcon');
+    var label = document.getElementById('milestoneToggleLabel');
+    var badge = document.getElementById('milestoneStatusBadge');
+    var isOverdue = form.getAttribute('data-overdue') === '1';
+
+    function getCsrfToken() {
+        var name = 'csrftoken';
+        if (document.cookie) {
+            var cookies = document.cookie.split(';');
+            for (var i = 0; i < cookies.length; i++) {
+                var c = cookies[i].trim();
+                if (c.indexOf(name + '=') === 0) {
+                    return decodeURIComponent(c.substring(name.length + 1));
+                }
+            }
+        }
+        var input = form.querySelector('input[name="csrfmiddlewaretoken"]');
+        return input ? input.value : '';
+    }
+
+    function render(completed) {
+        if (completed) {
+            badge.className = 'badge-status is-done';
+            badge.textContent = 'Completed';
+            btn.className = 'btn btn-sm btn-outline-secondary';
+            icon.textContent = 'undo';
+            label.textContent = 'Reopen';
+        } else {
+            badge.className = 'badge-status ' + (isOverdue ? 'is-blocked' : 'is-pending');
+            badge.textContent = isOverdue ? 'Overdue' : 'Pending';
+            btn.className = 'btn btn-sm btn-outline-success';
+            icon.textContent = 'check_circle';
+            label.textContent = 'Mark complete';
+        }
+    }
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        btn.disabled = true;
+        fetch(form.action, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCsrfToken(),
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(function (resp) {
+            if (!resp.ok) { throw new Error('Request failed'); }
+            return resp.json();
+        })
+        .then(function (data) {
+            if (data && data.ok) {
+                render(!!data.completed);
+            } else {
+                throw new Error('Toggle failed');
+            }
+        })
+        .catch(function () {
+            // Fall back to a normal full-page POST so the action still completes.
+            form.submit();
+        })
+        .finally(function () {
+            btn.disabled = false;
+        });
+    });
+})();
+</script>
 {% endblock %}

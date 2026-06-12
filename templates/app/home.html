@@ -2,7 +2,20 @@
 
 {% block title %}OrgMatrix - Organizational Resource Management{% endblock %}
 
-{% block page_title %}Welcome to OrgMatrix{% endblock %}
+{% block page_header %}
+<div class="page-header-slim">
+    <div>
+        <h1 class="page-title">Welcome to OrgMatrix</h1>
+        <p class="page-subtitle">Your hub for people, projects, documents and workflows.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'project_create' %}" class="btn btn-sm btn-primary">
+            <span class="material-symbols-outlined align-middle">add_circle</span> New Project</a>
+        <a href="{% url 'upload_resume' %}" class="btn btn-sm btn-outline-primary">
+            <span class="material-symbols-outlined align-middle">upload_file</span> Upload Resume</a>
+    </div>
+</div>
+{% endblock %}
 
 {% block content %}
 {% if setup_message %}
@@ -44,6 +57,60 @@
                 <div class="stat-label">Documents</div>
             </div>
         </a>
+    </div>
+</div>
+
+<!-- Hub cards: surface Workflows + Approvals and quick-create actions -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Workflows &amp; Approvals</span>
+                <a href="{% url 'workflow_dashboard' %}" class="btn btn-sm btn-outline-primary">Dashboard</a>
+            </div>
+            <div class="list-group list-group-flush">
+                <a href="{% url 'approval_task_list' %}" class="list-group-item list-group-item-action d-flex align-items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">task_alt</span>
+                    <span><span class="fw-semibold">My Approvals</span>
+                        <small class="text-muted d-block">Review items waiting on you</small></span>
+                </a>
+                <a href="{% url 'enhanced_workflow_builder' %}" class="list-group-item list-group-item-action d-flex align-items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">build</span>
+                    <span><span class="fw-semibold">Workflow Builder</span>
+                        <small class="text-muted d-block">Design and author workflows</small></span>
+                </a>
+                <a href="{% url 'workflow_execution_list' %}" class="list-group-item list-group-item-action d-flex align-items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">play_circle</span>
+                    <span><span class="fw-semibold">Execution Monitor</span>
+                        <small class="text-muted d-block">Track running workflow instances</small></span>
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">Quick Actions</div>
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <a href="{% url 'project_create' %}" class="btn btn-outline-primary w-100 d-flex flex-column align-items-center py-3">
+                            <span class="material-symbols-outlined mb-1">add_circle</span> New Project</a>
+                    </div>
+                    <div class="col-6">
+                        <a href="{% url 'upload_resume' %}" class="btn btn-outline-primary w-100 d-flex flex-column align-items-center py-3">
+                            <span class="material-symbols-outlined mb-1">upload_file</span> Upload Resume</a>
+                    </div>
+                    <div class="col-6">
+                        <a href="{% url 'document_create' %}" class="btn btn-outline-primary w-100 d-flex flex-column align-items-center py-3">
+                            <span class="material-symbols-outlined mb-1">note_add</span> Upload Document</a>
+                    </div>
+                    <div class="col-6">
+                        <a href="{% url 'quick_ai_workflow' %}" class="btn btn-outline-primary w-100 d-flex flex-column align-items-center py-3">
+                            <span class="material-symbols-outlined mb-1">bolt</span> Quick AI Workflow</a>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 

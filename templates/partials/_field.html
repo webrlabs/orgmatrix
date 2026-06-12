@@ -1,0 +1,39 @@
+{% comment %}
+  Reusable form-field partial. Replaces the repeated 6-line per-field boilerplate
+  (wrapper + label + widget + help_text + errors) used across the form templates.
+
+  Usage (full width):   {% include 'partials/_field.html' with field=form.name %}
+  Usage (half-width):   {% include 'partials/_field.html' with field=form.name cols='6' %}
+
+  Expects:
+    field  - a bound form field (e.g. form.name)
+    cols   - optional Bootstrap column width (e.g. '6'); if given the wrapper is
+             `col-{{cols}}`, otherwise full width.
+
+  Notes:
+    - Uses the project's `addclass` filter (app/templatetags/form_filters.py) to
+      attach `form-control` to the widget, mirroring person_form.html. Select and
+      checkbox widgets keep whatever classes the form already set on them, so we
+      only add `form-control` here; that matches existing per-field markup.
+    - `is-invalid` is added when the field has errors so Bootstrap's
+      `invalid-feedback` block displays.
+{% endcomment %}
+{% load form_filters %}
+<div class="{% if cols %}col-{{ cols }}{% else %}col-12{% endif %} mb-3">
+    <label for="{{ field.id_for_label }}" class="form-label">
+        {{ field.label }}{% if field.field.required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+    </label>
+    {% if field.errors %}
+        {{ field|addclass:'form-control is-invalid' }}
+    {% else %}
+        {{ field|addclass:'form-control' }}
+    {% endif %}
+    {% if field.help_text %}
+        <div class="form-text text-muted">{{ field.help_text }}</div>
+    {% endif %}
+    {% if field.errors %}
+        <div class="invalid-feedback d-block">
+            {% for error in field.errors %}{{ error }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+        </div>
+    {% endif %}
+</div>

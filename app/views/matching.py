@@ -3,11 +3,42 @@ Matching algorithm functions for OrgMatrix.
 These functions compute match scores between people and projects/tasks.
 """
 
-from django.shortcuts import redirect
+from urllib.parse import urlparse
+
+from django.shortcuts import redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 
 from ..models import Person, Project, Match, Task, TaskMatch
+
+
+def _safe_redirect_target(request, fallback):
+    """
+    Resolve where to send the user after a match recompute.
+
+    Honors an explicit ?next= param, then the HTTP_REFERER header, falling back
+    to the provided fallback URL (an object's detail page). Only same-host
+    relative paths are accepted to avoid open-redirects.
+    """
+    candidates = [
+        request.GET.get('next'),
+        request.META.get('HTTP_REFERER'),
+    ]
+    host = request.get_host()
+    for candidate in candidates:
+        if not candidate:
+            continue
+        parsed = urlparse(candidate)
+        # Accept relative URLs, or absolute URLs pointing at this same host.
+        if not parsed.netloc or parsed.netloc == host:
+            # Rebuild a relative path (drop scheme/host) so we never redirect off-site.
+            target = parsed.path or ''
+            if parsed.query:
+                target = f'{target}?{parsed.query}'
+            if target:
+                return target
+    return fallback
 
 # Map of common skill abbreviations/aliases to their canonical form.
 # Keys and values are stored lowercase; normalization lowercases/strips first.
@@ -186,24 +217,72 @@ def compute_matches_for_task(task):
 def compute_all_matches(request):
     """
     Admin view to recompute all matches between people and projects and tasks.
-    
+
+    After computing, redirect back to the referring page (?next= param or
+    HTTP_REFERER), falling back to the home page.
+
     Args:
         request: HttpRequest object
-        
+
     Returns:
-        HttpResponseRedirect to home page
+        HttpResponseRedirect back to the referrer (or home)
     """
     # Get all projects and tasks
     projects = Project.objects.all()
     tasks = Task.objects.all()
-    
+
     # Compute matches for each project
     for project in projects:
         compute_matches_for_project(project)
-    
+
     # Compute matches for each task
     for task in tasks:
         compute_matches_for_task(task)
-    
+
     messages.success(request, f'Recomputed matches for {projects.count()} projects and {tasks.count()} tasks')
-    return redirect('home')
+    return redirect(_safe_redirect_target(request, reverse('home')))
+
+
+@login_required
+def compute_project_matches(request, pk):
+    """
+    Recompute matches for a SINGLE project, then redirect back to where the
+    user came from (?next= or HTTP_REFERER), falling back to the project's
+    detail page.
+
+    Wired as URL name ``compute_matches_for_project`` (takes a pk).
+
+    Args:
+        request: HttpRequest object
+        pk: Primary key of the Project to recompute
+
+    Returns:
+        HttpResponseRedirect back to the referrer (or the project detail page)
+    """
+    project = get_object_or_404(Project, pk=pk)
+    compute_matches_for_project(project)
+    messages.success(request, f'Recomputed matches for project "{project.title}".')
+    fallback = reverse('project_detail', kwargs={'pk': project.pk})
+    return redirect(_safe_redirect_target(request, fallback))
+
+
+@login_required
+def compute_task_matches(request, pk):
+    """
+    Recompute matches for a SINGLE task, then redirect back to where the user
+    came from (?next= or HTTP_REFERER), falling back to the task's detail page.
+
+    Wired as URL name ``compute_matches_for_task`` (takes a pk).
+
+    Args:
+        request: HttpRequest object
+        pk: Primary key of the Task to recompute
+
+    Returns:
+        HttpResponseRedirect back to the referrer (or the task detail page)
+    """
+    task = get_object_or_404(Task, pk=pk)
+    compute_matches_for_task(task)
+    messages.success(request, f'Recomputed matches for task "{task.title}".')
+    fallback = reverse('task_detail', kwargs={'pk': task.pk})
+    return redirect(_safe_redirect_target(request, fallback))

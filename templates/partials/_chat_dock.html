@@ -1,0 +1,337 @@
+{% comment %}
+  AI chat dock — a slide-in panel reachable on every page without navigating away.
+
+  Included ONCE by base.html (after <main>, before scripts). Reuses the EXISTING
+  chat endpoints:
+    - process_chat_message  (POST JSON {message} -> {success, message, data})
+    - chat_interface        (the dedicated /chat/ page; still works as a fallback)
+
+  The topbar smart_toy icon (#chatDockToggle in base.html) toggles this panel.
+  A floating FAB (#chatDockFab) is also provided for pages/viewports without the
+  topbar icon visible. Open/closed state persists in localStorage. Theme-aware:
+  every color comes from existing CSS variables, so it works in light and dark.
+{% endcomment %}
+
+{% if user.is_authenticated %}
+<style>
+  /* Floating action button — always reachable, bottom-right */
+  .chat-fab {
+    position: fixed; right: 22px; bottom: 22px; z-index: 1045;
+    width: 56px; height: 56px; border: none; border-radius: 50%;
+    background: var(--color-primary); color: var(--color-on-primary);
+    display: grid; place-items: center; cursor: pointer;
+    box-shadow: var(--shadow-2, 0 6px 18px rgba(0,0,0,.28));
+    transition: transform .15s ease, opacity .15s ease;
+  }
+  .chat-fab:hover { transform: scale(1.06); }
+  .chat-fab .material-symbols-outlined { font-size: 26px; }
+  /* Hide the FAB while the dock is open (the panel has its own close control) */
+  body.chat-dock-open .chat-fab { opacity: 0; pointer-events: none; transform: scale(.7); }
+
+  /* The docked panel itself */
+  .chat-dock {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 1055;
+    width: 420px; max-width: 92vw;
+    display: flex; flex-direction: column;
+    background: var(--color-surface-container-low, var(--color-surface));
+    border-left: 1px solid var(--color-outline-variant);
+    box-shadow: -8px 0 28px rgba(0,0,0,.28);
+    transform: translateX(100%);
+    transition: transform .22s ease;
+    visibility: hidden;
+  }
+  body.chat-dock-open .chat-dock { transform: translateX(0); visibility: visible; }
+
+  .chat-dock__header {
+    display: flex; align-items: center; gap: .6rem;
+    padding: .85rem 1rem; flex: 0 0 auto;
+    border-bottom: 1px solid var(--color-outline-variant);
+  }
+  .chat-dock__header .title {
+    font-family: 'Public Sans', sans-serif; font-weight: 700;
+    font-size: 1rem; color: var(--color-on-surface); margin: 0;
+    flex: 1 1 auto; line-height: 1.2;
+  }
+  .chat-dock__header .title small {
+    display: block; font-weight: 400; font-size: .72rem;
+    color: var(--color-on-surface-variant);
+  }
+  .chat-dock__header .icon-btn { flex: 0 0 auto; }
+
+  .chat-dock__messages {
+    flex: 1 1 auto; overflow-y: auto;
+    padding: .85rem .75rem 1rem; scroll-behavior: smooth;
+  }
+
+  /* Reuse the message-row look from the dedicated chat page */
+  .chat-dock .message {
+    display: flex; gap: 10px; margin-bottom: 14px; align-items: flex-start;
+  }
+  .chat-dock .message .avatar-icon {
+    flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center; margin-top: 2px;
+  }
+  .chat-dock .message .avatar-icon .material-symbols-outlined { font-size: 18px; }
+  .chat-dock .message .bubble {
+    padding: 9px 12px; border-radius: 13px; max-width: 100%;
+    line-height: 1.5; word-wrap: break-word; overflow-wrap: anywhere; font-size: .9rem;
+  }
+  .chat-dock .message .bubble p:last-child { margin-bottom: 0; }
+
+  .chat-dock .assistant-message .avatar-icon,
+  .chat-dock .system-message .avatar-icon,
+  .chat-dock .loading-message .avatar-icon,
+  .chat-dock .error-message .avatar-icon {
+    background: var(--color-primary-container); color: var(--color-on-primary-container);
+  }
+  .chat-dock .assistant-message .bubble,
+  .chat-dock .system-message .bubble,
+  .chat-dock .loading-message .bubble {
+    background: var(--color-surface-container-high); color: var(--color-on-surface);
+  }
+  .chat-dock .error-message .avatar-icon {
+    background: color-mix(in srgb, var(--color-error) 30%, transparent); color: var(--color-error);
+  }
+  .chat-dock .error-message .bubble {
+    background: color-mix(in srgb, var(--color-error) 14%, transparent); color: var(--color-error);
+  }
+  .chat-dock .loading-message .bubble { font-style: italic; color: var(--color-on-surface-variant); }
+
+  .chat-dock .user-message { flex-direction: row-reverse; }
+  .chat-dock .user-message .bubble {
+    background: var(--color-primary); color: var(--color-on-primary); border-top-right-radius: 4px;
+  }
+  .chat-dock .message .bubble a { color: var(--color-tertiary); }
+  .chat-dock .message .bubble ul,
+  .chat-dock .message .bubble ol { padding-left: 18px; margin: 6px 0; }
+  .chat-dock .message .bubble li { margin-bottom: 3px; }
+
+  .chat-dock__composer-wrap { flex: 0 0 auto; padding: .65rem .75rem .55rem; }
+  .chat-dock .chat-composer {
+    position: relative; display: flex; align-items: flex-end; gap: 8px;
+    background: var(--color-surface-container); border: 1px solid var(--color-outline-variant);
+    border-radius: 22px; padding: 5px 5px 5px 16px;
+  }
+  .chat-dock .chat-composer textarea {
+    flex: 1 1 auto; background: transparent; border: none; outline: none; resize: none;
+    color: var(--color-on-surface); font-size: .92rem; line-height: 1.45;
+    max-height: 130px; padding: 7px 0;
+  }
+  .chat-dock .chat-composer textarea::placeholder { color: var(--color-on-surface-variant); }
+  .chat-dock .chat-composer .send-btn {
+    flex: 0 0 auto; width: 36px; height: 36px; border: none; border-radius: 50%;
+    background: var(--color-primary); color: var(--color-on-primary);
+    display: grid; place-items: center; cursor: pointer; transition: transform .15s ease, opacity .15s ease;
+  }
+  .chat-dock .chat-composer .send-btn:hover { transform: scale(1.05); }
+  .chat-dock .chat-composer .send-btn:disabled { opacity: .4; cursor: default; transform: none; }
+  .chat-dock__footer {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: .5rem; margin-top: .4rem; padding: 0 .25rem;
+  }
+  .chat-dock__footer small { font-size: .68rem; color: var(--color-on-surface-variant); }
+  .chat-dock__footer a { font-size: .68rem; }
+
+  /* Dim/scrim behind the dock so it reads as a focused panel */
+  .chat-dock-scrim {
+    position: fixed; inset: 0; z-index: 1050; background: rgba(0,0,0,.4);
+    opacity: 0; visibility: hidden; transition: opacity .2s ease;
+  }
+  body.chat-dock-open .chat-dock-scrim { opacity: 1; visibility: visible; }
+
+  @media (max-width: 575.98px) {
+    .chat-dock { width: 100vw; max-width: 100vw; }
+  }
+</style>
+
+<!-- Floating launcher (in addition to the topbar smart_toy icon) -->
+<button type="button" class="chat-fab" id="chatDockFab" aria-label="Open AI Assistant"
+        aria-controls="chatDock" aria-expanded="false" title="AI Assistant">
+  <span class="material-symbols-outlined">smart_toy</span>
+</button>
+
+<div class="chat-dock-scrim" id="chatDockScrim"></div>
+
+<aside class="chat-dock" id="chatDock" role="dialog" aria-label="AI Assistant" aria-hidden="true">
+  <div class="chat-dock__header">
+    <div class="avatar-icon" style="flex:0 0 32px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--color-primary-container);color:var(--color-on-primary-container);">
+      <span class="material-symbols-outlined">smart_toy</span>
+    </div>
+    <p class="title">AI Assistant<small>Ask across projects, tasks &amp; people</small></p>
+    <a class="icon-btn" href="{% url 'chat_interface' %}" title="Open full chat page" aria-label="Open full chat page">
+      <span class="material-symbols-outlined">open_in_full</span>
+    </a>
+    <button type="button" class="icon-btn" id="chatDockClose" title="Close" aria-label="Close AI Assistant">
+      <span class="material-symbols-outlined">close</span>
+    </button>
+  </div>
+
+  <div class="chat-dock__messages" id="chatDockMessages">
+    <div class="message assistant-message">
+      <div class="avatar-icon"><span class="material-symbols-outlined">smart_toy</span></div>
+      <div class="bubble"><p>Hi! I'm the OrgMatrix AI Assistant. Ask me anything about your projects, tasks, or people.</p></div>
+    </div>
+  </div>
+
+  <div class="chat-dock__composer-wrap">
+    <form id="chatDockForm">
+      <div class="chat-composer">
+        <textarea id="chatDockInput" rows="1" placeholder="Message the AI Assistant…" required></textarea>
+        <button type="submit" class="send-btn" id="chatDockSend" aria-label="Send">
+          <span class="material-symbols-outlined">arrow_upward</span>
+        </button>
+      </div>
+      <div class="chat-dock__footer">
+        <small>The assistant may make mistakes.</small>
+        <a href="{% url 'chat_interface' %}">Open full page &rsaquo;</a>
+      </div>
+    </form>
+  </div>
+</aside>
+
+<script>
+(function () {
+  var STORAGE_KEY = 'orgmatrix-chat-dock-open';
+  var dock      = document.getElementById('chatDock');
+  var scrim     = document.getElementById('chatDockScrim');
+  var fab       = document.getElementById('chatDockFab');
+  var closeBtn  = document.getElementById('chatDockClose');
+  var form      = document.getElementById('chatDockForm');
+  var input     = document.getElementById('chatDockInput');
+  var sendBtn   = document.getElementById('chatDockSend');
+  var messages  = document.getElementById('chatDockMessages');
+  if (!dock) { return; }
+
+  var PROCESS_URL = '{% url "process_chat_message" %}';
+
+  function isOpen() { return document.body.classList.contains('chat-dock-open'); }
+  function setExpandedState(open) {
+    dock.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (fab) fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var topToggle = document.getElementById('chatDockToggle');
+    if (topToggle) topToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function openDock() {
+    document.body.classList.add('chat-dock-open');
+    setExpandedState(true);
+    try { localStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
+    setTimeout(function () { if (input) input.focus(); }, 180);
+    messages.scrollTop = messages.scrollHeight;
+  }
+  function closeDock() {
+    document.body.classList.remove('chat-dock-open');
+    setExpandedState(false);
+    try { localStorage.setItem(STORAGE_KEY, '0'); } catch (e) {}
+  }
+  function toggleDock() { isOpen() ? closeDock() : openDock(); }
+
+  // Expose a tiny API so base.html's topbar icon can drive the dock.
+  window.OrgMatrixChatDock = { open: openDock, close: closeDock, toggle: toggleDock };
+
+  if (fab)      fab.addEventListener('click', toggleDock);
+  if (closeBtn) closeBtn.addEventListener('click', closeDock);
+  if (scrim)    scrim.addEventListener('click', closeDock);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && isOpen()) closeDock();
+  });
+
+  // Restore persisted state on load.
+  try {
+    if (localStorage.getItem(STORAGE_KEY) === '1') openDock();
+  } catch (e) {}
+
+  // ---- Messaging (reuses process_chat_message) ----
+  function getCookie(name) {
+    if (!document.cookie) return null;
+    var cookies = document.cookie.split(';');
+    for (var i = 0; i < cookies.length; i++) {
+      var c = cookies[i].trim();
+      if (c.substring(0, name.length + 1) === (name + '=')) {
+        return decodeURIComponent(c.substring(name.length + 1));
+      }
+    }
+    return null;
+  }
+
+  function formatMessage(content) {
+    content = content
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    content = content.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    content = content.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    content = content.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    content = content.replace(/^- (.*?)$/gm, '<li>$1</li>');
+    content = content.replace(/\n/g, '<br>');
+    return content;
+  }
+
+  var AVATAR_ICONS = { assistant: 'smart_toy', system: 'smart_toy', error: 'error' };
+
+  function addMessage(type, content, className) {
+    var row = document.createElement('div');
+    row.className = ('message ' + type + '-message ' + (className || '')).trim();
+    var avatarHtml = (type === 'user')
+      ? ''
+      : '<div class="avatar-icon"><span class="material-symbols-outlined">' + (AVATAR_ICONS[type] || 'smart_toy') + '</span></div>';
+    row.innerHTML = avatarHtml + '<div class="bubble"><p>' + formatMessage(content) + '</p></div>';
+    messages.appendChild(row);
+    messages.scrollTop = messages.scrollHeight;
+    return row;
+  }
+
+  function autoGrow() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 130) + 'px';
+  }
+  if (input) {
+    input.addEventListener('input', autoGrow);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+    });
+  }
+
+  var busy = false;
+  async function send(message) {
+    if (busy) return;
+    busy = true;
+    if (sendBtn) sendBtn.disabled = true;
+    addMessage('user', message);
+    input.value = ''; autoGrow();
+    var loading = addMessage('system', 'Thinking…', 'loading-message');
+
+    try {
+      var resp = await fetch(PROCESS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+        body: JSON.stringify({ message: message })
+      });
+      if (loading && loading.parentNode) loading.parentNode.removeChild(loading);
+      if (resp.ok) {
+        var data = await resp.json();
+        if (data.success) {
+          addMessage('assistant', data.message);
+        } else {
+          addMessage('error', data.message || 'An error occurred.');
+        }
+      } else {
+        addMessage('error', 'Failed to get a response. Please try again.');
+      }
+    } catch (err) {
+      if (loading && loading.parentNode) loading.parentNode.removeChild(loading);
+      addMessage('error', 'An unexpected error occurred. Please try again.');
+    } finally {
+      busy = false;
+      if (sendBtn) sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var msg = input.value.trim();
+      if (msg) send(msg);
+    });
+  }
+})();
+</script>
+{% endif %}

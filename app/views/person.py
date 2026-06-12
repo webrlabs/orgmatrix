@@ -17,21 +17,57 @@ class PersonListView(LoginRequiredMixin, ListView): # Add LoginRequiredMixin
     template_name = 'app/person_list.html'
     context_object_name = 'people'
     paginate_by = 10
-    
+
+    # Whitelist of fields the list may be sorted by. Keys are the values that
+    # appear in the ?sort= querystring; values are the real model fields. A
+    # leading '-' on the requested sort flips to descending. The Person model
+    # has no status/availability/role field, so those filters are intentionally
+    # omitted (no schema changes).
+    SORT_FIELDS = {
+        'name': 'name',
+        'email': 'email',
+        'position': 'position',
+        'capacity': 'capacity_hours_per_week',
+        'created': 'created_at',
+        'updated': 'updated_at',
+    }
+    DEFAULT_SORT = 'name'
+
     def get_queryset(self):
         query = self.request.GET.get('q', '')
-        queryset = Person.objects.all().order_by('name')
-        
+        queryset = Person.objects.all()
+
         if query:
             # Using _skills instead of skills because skills is a property
             # and searching for the query string in the JSON stored in _skills
             queryset = queryset.filter(
-                Q(name__icontains=query) | 
-                Q(email__icontains=query) | 
+                Q(name__icontains=query) |
+                Q(email__icontains=query) |
                 Q(_skills__icontains=query)  # Use _skills and simple string contains search
             )
-            
-        return queryset
+
+        # Sorting: validate the requested field against the whitelist, honoring
+        # an optional '-' prefix for descending order. Fall back to the default.
+        sort = self.request.GET.get('sort', '') or self.DEFAULT_SORT
+        descending = sort.startswith('-')
+        sort_key = sort[1:] if descending else sort
+        model_field = self.SORT_FIELDS.get(sort_key)
+        if model_field:
+            order_by = ('-' if descending else '') + model_field
+        else:
+            # Unknown/unsafe sort value: fall back to the default ordering.
+            order_by = self.SORT_FIELDS[self.DEFAULT_SORT]
+            sort = self.DEFAULT_SORT
+        self._current_sort = sort
+
+        return queryset.order_by(order_by)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['current_search'] = self.request.GET.get('q', '')
+        context['current_sort'] = getattr(self, '_current_sort', self.DEFAULT_SORT)
+        context['sort_fields'] = list(self.SORT_FIELDS.keys())
+        return context
 
 class PersonDetailView(LoginRequiredMixin, DetailView):
     """View for displaying a person's profile details"""

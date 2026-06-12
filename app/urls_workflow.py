@@ -20,7 +20,8 @@ from .views.workflow import (
 from .views.enhanced_workflow import (
     EnhancedWorkflowTemplateListView, EnhancedWorkflowDetailView,
     EnhancedWorkflowStepCreateView, EnhancedWorkflowStepUpdateView,
-    EnhancedWorkflowStepDeleteView, workflow_builder_entry
+    EnhancedWorkflowStepDeleteView, workflow_builder_entry,
+    workflow_template_use
 )
 from .views.ai_workflow import (
     AIPromptTestView, AIPromptTemplateCreateView, QuickAIWorkflowView
@@ -44,6 +45,7 @@ urlpatterns = [
     path('workflow-templates/', EnhancedWorkflowTemplateListView.as_view(), name='workflow_template_list'),
     path('workflow-template/create/', WorkflowCreateView.as_view(), name='workflow_template_create'),
     path('workflow-template/<int:pk>/', WorkflowDetailView.as_view(), name='workflow_template_detail'),
+    path('workflow-template/<int:pk>/use/', workflow_template_use, name='workflow_template_use'),
 
     # Workflow instances (a document routed through a workflow)
     path('workflow-instances/', WorkflowInstanceListView.as_view(), name='workflow_instance_list'),

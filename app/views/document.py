@@ -8,13 +8,20 @@ from django.urls import reverse, reverse_lazy
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin # Import LoginRequiredMixin
 from django.db.models import Q, Count
-from django.http import FileResponse
+from django.http import FileResponse, JsonResponse
 from django.utils import timezone
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView, View
 
 from ..models import Document, DocumentTag, DocumentApproval, Project, Task, Milestone, Person
 from ..forms import DocumentUploadForm, DocumentTagForm, DocumentSearchForm, DocumentApprovalForm
 from .base import get_person_for_user
+
+
+def _is_xhr(request):
+    """Detect an AJAX/XHR request so views can return JSON instead of
+    redirecting. Templates set the standard X-Requested-With header on fetch."""
+    return request.headers.get('x-requested-with') == 'XMLHttpRequest'
+
 
 class DocumentListView(LoginRequiredMixin, ListView): # Add LoginRequiredMixin
     """View for listing documents with search and filter capabilities"""
@@ -532,11 +539,21 @@ class DocumentApprovalRequestView(LoginRequiredMixin, CreateView): # Add LoginRe
         document = get_object_or_404(Document, pk=self.kwargs['pk'])
         document.status = 'pending_approval'
         document.save()
-        
+
         response = super().form_valid(form)
         messages.success(self.request, f'Approval requested for document "{document.title}"')
+
+        # Progressive enhancement: when called via XHR, return JSON so the detail
+        # page can update in place. Non-XHR keeps the full-page redirect above.
+        if _is_xhr(self.request):
+            return JsonResponse({
+                'ok': True,
+                'status': document.status,
+                'status_display': document.get_status_display(),
+                'has_pending_approval': True,
+            })
         return response
-    
+
     def get_success_url(self):
         return reverse('document_detail', kwargs={'pk': self.kwargs['pk']})
 
@@ -571,8 +588,27 @@ class DocumentApprovalReviewView(LoginRequiredMixin, UpdateView): # Add LoginReq
         
         action_text = "approved" if self.kwargs['action'] == 'approve' else "rejected"
         messages.success(self.request, f'Document "{approval.document.title}" has been {action_text}.')
-        return super().form_valid(form)
-    
+
+        response = super().form_valid(form)
+
+        # Progressive enhancement: when called via XHR, return JSON so the detail
+        # page can update the approval/document state in place. Non-XHR keeps the
+        # full-page redirect above.
+        if _is_xhr(self.request):
+            document = approval.document
+            return JsonResponse({
+                'ok': True,
+                'approval_id': approval.pk,
+                'approval_status': approval.status,
+                'approval_status_display': approval.get_status_display(),
+                'document_status': document.status,
+                'document_status_display': document.get_status_display(),
+                'reviewed_at': approval.reviewed_at.isoformat() if approval.reviewed_at else None,
+                'reviewed_by': approval.reviewed_by.name if approval.reviewed_by else None,
+                'has_pending_approval': document.has_pending_approval,
+            })
+        return response
+
     def get_success_url(self):
         return reverse('document_detail', kwargs={'pk': self.object.document.pk})
 
@@ -604,8 +640,18 @@ class DocumentTagCreateView(LoginRequiredMixin, CreateView): # Add LoginRequired
     def form_valid(self, form):
         response = super().form_valid(form)
         messages.success(self.request, f'Tag "{self.object.name}" created successfully.')
+
+        # Progressive enhancement: when called via XHR, return JSON with the new
+        # tag's id and name so the page can add it in place. Non-XHR keeps the
+        # full-page redirect (handled by get_success_url) above.
+        if _is_xhr(self.request):
+            return JsonResponse({
+                'ok': True,
+                'id': self.object.pk,
+                'name': self.object.name,
+            })
         return response
-    
+
     def get_success_url(self):
         # If there's a 'next' parameter, redirect there
         next_url = self.request.GET.get('next')

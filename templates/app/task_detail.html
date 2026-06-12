@@ -9,7 +9,13 @@
 <div class="page-actions">
     <a href="{% url 'task_update' task.id %}" class="btn btn-primary"><span class="material-symbols-outlined me-1">edit</span>Edit Task</a>
     <a href="{% url 'project_detail' task.project.id %}" class="btn btn-outline-primary"><span class="material-symbols-outlined me-1">work</span>View Project</a>
-    <a href="{% url 'compute_all_matches' %}" class="btn btn-outline-secondary"><span class="material-symbols-outlined me-1">join_inner</span>Recompute Matches</a>
+    <a id="recomputeMatchesBtn"
+       href="{% url 'compute_matches_for_task' task.id %}?next={{ request.path|urlencode }}"
+       class="btn btn-outline-secondary">
+        <span class="material-symbols-outlined me-1" id="recomputeMatchesIcon">join_inner</span>
+        <span class="spinner-border spinner-border-sm me-1 d-none" id="recomputeMatchesSpinner" role="status" aria-hidden="true"></span>
+        <span id="recomputeMatchesLabel">Recompute Matches</span>
+    </a>
 </div>
 
 <!-- Overview -->
@@ -18,14 +24,35 @@
     <div class="card-body">
         <div class="row g-3 mb-3">
             <div class="col-md-6"><strong>Project:</strong> <a href="{% url 'project_detail' task.project.id %}">{{ task.project.title }}</a></div>
-            <div class="col-md-3"><strong>Status:</strong>
-                {% if task.status == 'not_started' %}<span class="badge bg-secondary">Not Started</span>
-                {% elif task.status == 'in_progress' %}<span class="badge bg-primary">In Progress</span>
-                {% elif task.status == 'completed' %}<span class="badge bg-success">Completed</span>
-                {% elif task.status == 'blocked' %}<span class="badge bg-danger">Blocked</span>{% endif %}
+            <div class="col-md-3">
+                <strong>Status:</strong>
+                {# Progressive enhancement: an inline <select> POSTs to update_task_status via fetch and
+                   swaps the badge in place. With JS off, the native control still changes the value and
+                   the "Save" fallback button performs a full-page POST. #}
+                <form id="taskStatusForm"
+                      method="post"
+                      action="{% url 'update_task_status' task.id %}"
+                      class="d-inline-flex align-items-center gap-2 mt-1">
+                    {% csrf_token %}
+                    <span id="taskStatusBadge"
+                          class="badge-status
+                          {% if task.status == 'completed' %}is-done
+                          {% elif task.status == 'in_progress' %}is-progress
+                          {% elif task.status == 'blocked' %}is-blocked
+                          {% else %}is-pending{% endif %}">
+                        {{ task.get_status_display }}
+                    </span>
+                    <select name="status" id="taskStatusSelect" class="form-select form-select-sm" style="width:auto;" aria-label="Update task status">
+                        <option value="not_started" {% if task.status == 'not_started' %}selected{% endif %}>Not Started</option>
+                        <option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                        <option value="completed" {% if task.status == 'completed' %}selected{% endif %}>Completed</option>
+                        <option value="blocked" {% if task.status == 'blocked' %}selected{% endif %}>Blocked</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-primary" id="taskStatusSave">Save</button>
+                </form>
             </div>
             <div class="col-md-3"><strong>Timeline:</strong> {{ task.start_date|date:"M j" }} – {{ task.end_date|date:"M j, Y" }}
-                {% if task.is_overdue %}<span class="badge bg-danger ms-1">Overdue</span>{% endif %}
+                {% if task.is_overdue %}<span class="badge-status is-blocked ms-1">Overdue</span>{% endif %}
             </div>
         </div>
         {% if task.description %}<div class="mb-3"><strong>Description:</strong><div class="mt-2">{{ task.description|linebreaks }}</div></div>{% endif %}
@@ -89,4 +116,107 @@
         {% endif %}
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    // --- CSRF helper (cookie first, hidden input fallback) ---
+    function getCsrfToken() {
+        var name = 'csrftoken';
+        if (document.cookie) {
+            var cookies = document.cookie.split(';');
+            for (var i = 0; i < cookies.length; i++) {
+                var c = cookies[i].trim();
+                if (c.indexOf(name + '=') === 0) {
+                    return decodeURIComponent(c.substring(name.length + 1));
+                }
+            }
+        }
+        var input = document.querySelector('#taskStatusForm input[name="csrfmiddlewaretoken"]');
+        return input ? input.value : '';
+    }
+
+    // --- Inline task status update via fetch (progressive enhancement) ---
+    var form = document.getElementById('taskStatusForm');
+    var select = document.getElementById('taskStatusSelect');
+    var badge = document.getElementById('taskStatusBadge');
+    var saveBtn = document.getElementById('taskStatusSave');
+
+    // JS is available: the badge already reflects state and the select drives
+    // updates, so the explicit Save button is only needed as a no-JS fallback.
+    if (saveBtn) { saveBtn.classList.add('d-none'); }
+
+    var STATUS_LABELS = {
+        not_started: 'Not Started',
+        in_progress: 'In Progress',
+        completed: 'Completed',
+        blocked: 'Blocked'
+    };
+    var STATUS_CLASSES = {
+        not_started: 'is-pending',
+        in_progress: 'is-progress',
+        completed: 'is-done',
+        blocked: 'is-blocked'
+    };
+
+    function applyBadge(status) {
+        if (!badge) { return; }
+        badge.className = 'badge-status ' + (STATUS_CLASSES[status] || 'is-pending');
+        badge.textContent = STATUS_LABELS[status] || status;
+    }
+
+    if (form && select) {
+        select.addEventListener('change', function () {
+            var newStatus = select.value;
+            var previous = badge ? badge.textContent : '';
+            select.disabled = true;
+            fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ status: newStatus })
+            })
+            .then(function (resp) {
+                if (!resp.ok) { throw new Error('Request failed'); }
+                return resp.json();
+            })
+            .then(function (data) {
+                if (data && data.success) {
+                    applyBadge(data.status || newStatus);
+                } else {
+                    throw new Error((data && data.error) || 'Update failed');
+                }
+            })
+            .catch(function () {
+                // Fall back to a full-page submit so the change is never lost.
+                form.submit();
+                badge && (badge.textContent = previous);
+            })
+            .finally(function () {
+                select.disabled = false;
+            });
+        });
+    }
+
+    // --- Recompute matches: show a spinner while the GET navigation loads ---
+    var recomputeBtn = document.getElementById('recomputeMatchesBtn');
+    if (recomputeBtn) {
+        recomputeBtn.addEventListener('click', function () {
+            var icon = document.getElementById('recomputeMatchesIcon');
+            var spinner = document.getElementById('recomputeMatchesSpinner');
+            var label = document.getElementById('recomputeMatchesLabel');
+            if (icon) { icon.classList.add('d-none'); }
+            if (spinner) { spinner.classList.remove('d-none'); }
+            if (label) { label.textContent = 'Recomputing…'; }
+            recomputeBtn.classList.add('disabled');
+            recomputeBtn.setAttribute('aria-disabled', 'true');
+            // Do not preventDefault: the link still navigates (server redirects back via ?next).
+        });
+    }
+})();
+</script>
 {% endblock %}

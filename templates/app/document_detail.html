@@ -18,26 +18,47 @@
         padding: 1rem; border-left: 3px solid var(--color-outline);
         border-radius: .4rem; background: var(--color-surface-container); margin-bottom: .75rem;
     }
-    .approval-item-pending { border-left-color: #ffc658; }
+    .approval-item-pending { border-left-color: var(--color-tertiary, #ffc658); }
     .approval-item-approved { border-left-color: var(--color-primary); }
     .approval-item-rejected { border-left-color: var(--color-error); }
 </style>
 {% endblock %}
 
 {% block content %}
+{# Status -> .badge-status modifier map, reused by template + JS below. #}
 <div class="page-actions">
     <a href="{% url 'document_download' document.id %}" class="btn btn-primary"><span class="material-symbols-outlined me-1">download</span>Download</a>
     <a href="{% url 'document_update' document.id %}" class="btn btn-outline-primary"><span class="material-symbols-outlined me-1">edit</span>Edit</a>
+
+    {# Route is genuinely multi-field (approvers, type, priority, days, message) -> stays a full page. #}
+    <a href="{% url 'document_route' document.id %}" class="btn btn-outline-secondary"><span class="material-symbols-outlined me-1">route</span>Route</a>
+
     {% if document.status == 'draft' %}
-    <a href="{% url 'document_request_approval' document.id %}" class="btn btn-outline-secondary"><span class="material-symbols-outlined me-1">how_to_reg</span>Request Approval</a>
+    {# Request Approval: inline modal (XHR) with a full-page fallback link for no-JS. #}
+    <a href="{% url 'document_request_approval' document.id %}"
+       class="btn btn-outline-secondary js-request-approval"
+       data-bs-toggle="modal" data-bs-target="#requestApprovalModal">
+        <span class="material-symbols-outlined me-1">how_to_reg</span>Request Approval
+    </a>
     {% endif %}
+
+    {# Add Tag: inline modal (XHR) with a full-page fallback link for no-JS. #}
+    <a href="{% url 'document_tag_create' %}?next={{ request.path|urlencode }}"
+       class="btn btn-outline-secondary js-add-tag"
+       data-bs-toggle="modal" data-bs-target="#addTagModal">
+        <span class="material-symbols-outlined me-1">label</span>Add Tag
+    </a>
+
     <a href="{% url 'document_delete' document.id %}" class="btn btn-outline-danger"><span class="material-symbols-outlined me-1">delete</span>Delete</a>
+
     <span class="ms-auto align-self-center">
-        {% if document.status == 'draft' %}<span class="badge bg-secondary">Draft</span>
-        {% elif document.status == 'pending_approval' %}<span class="badge bg-warning text-dark">Pending Approval</span>
-        {% elif document.status == 'approved' %}<span class="badge bg-success">Approved</span>
-        {% elif document.status == 'rejected' %}<span class="badge bg-danger">Rejected</span>
-        {% elif document.status == 'archived' %}<span class="badge bg-secondary">Archived</span>{% endif %}
+        <span id="docStatusBadge" class="badge-status
+            {% if document.status == 'draft' %}is-pending
+            {% elif document.status == 'pending_approval' %}is-review
+            {% elif document.status == 'approved' %}is-done
+            {% elif document.status == 'rejected' %}is-blocked
+            {% elif document.status == 'archived' %}is-cancelled
+            {% else %}is-pending{% endif %}">{{ document.get_status_display }}</span>
     </span>
 </div>
 
@@ -78,13 +99,13 @@
                 {% if document.key_points %}<div class="mt-4"><h6>Key Points</h6><ul>{% for point in document.key_points %}<li>{{ point }}</li>{% endfor %}</ul></div>{% endif %}
                 {% if document.takeaways %}<div class="mt-4"><h6>Takeaways</h6><ul>{% for takeaway in document.takeaways %}<li>{{ takeaway }}</li>{% endfor %}</ul></div>{% endif %}
 
-                {% if document.tags.exists or document.keywords %}
-                    <div class="mt-4">
-                        <h6>Tags &amp; Keywords</h6>
-                        {% if document.tags.exists %}<div class="mb-2">{% for tag in document.tags.all %}<span class="skill-badge">{{ tag.name }}</span>{% endfor %}</div>{% endif %}
-                        {% if document.keywords %}<div><strong>Keywords:</strong> {{ document.keywords|join:", " }}</div>{% endif %}
+                <div class="mt-4" id="tagsKeywordsSection"{% if not document.tags.exists and not document.keywords %} style="display:none;"{% endif %}>
+                    <h6>Tags &amp; Keywords</h6>
+                    <div class="mb-2" id="docTagList">
+                        {% for tag in document.tags.all %}<span class="skill-badge">{{ tag.name }}</span>{% endfor %}
                     </div>
-                {% endif %}
+                    {% if document.keywords %}<div><strong>Keywords:</strong> {{ document.keywords|join:", " }}</div>{% endif %}
+                </div>
 
                 {% if document.is_llm_processed %}<div class="mt-4 alert alert-info"><span class="material-symbols-outlined me-1">smart_toy</span>This document was processed using AI to extract information and generate insights.</div>{% endif %}
 
@@ -92,9 +113,9 @@
                     <div class="mt-4">
                         <h6>Approval History</h6>
                         {% for approval in approvals %}
-                            <div class="approval-item approval-item-{{ approval.status }}">
+                            <div class="approval-item approval-item-{{ approval.status }}" id="approval-{{ approval.id }}">
                                 <div class="d-flex justify-content-between">
-                                    <div><strong>{{ approval.get_status_display }}</strong></div>
+                                    <div><strong class="js-approval-status">{{ approval.get_status_display }}</strong></div>
                                     <div class="text-muted">{{ approval.requested_at|date:"M j, Y" }}</div>
                                 </div>
                                 <div class="mt-2">
@@ -103,9 +124,16 @@
                                 </div>
                                 {% if approval.comments %}<div class="mt-2"><strong>Comments:</strong> {{ approval.comments }}</div>{% endif %}
                                 {% if approval.status == 'pending' %}
-                                    <div class="mt-3">
-                                        <a href="{% url 'document_approval_review' approval.id 'approve' %}" class="btn btn-sm btn-success">Approve</a>
-                                        <a href="{% url 'document_approval_review' approval.id 'reject' %}" class="btn btn-sm btn-danger">Reject</a>
+                                    <div class="mt-3 js-approval-actions">
+                                        {# Inline review modals (XHR) with full-page fallback hrefs for no-JS. #}
+                                        <a href="{% url 'document_approval_review' approval.id 'approve' %}"
+                                           class="btn btn-sm btn-success js-review-action"
+                                           data-bs-toggle="modal" data-bs-target="#reviewApprovalModal"
+                                           data-action="approve" data-approval-id="{{ approval.id }}">Approve</a>
+                                        <a href="{% url 'document_approval_review' approval.id 'reject' %}"
+                                           class="btn btn-sm btn-danger js-review-action"
+                                           data-bs-toggle="modal" data-bs-target="#reviewApprovalModal"
+                                           data-action="reject" data-approval-id="{{ approval.id }}">Reject</a>
                                     </div>
                                 {% endif %}
                             </div>
@@ -161,4 +189,244 @@
         {% endif %}
     </div>
 </div>
+
+<!-- ===================== Inline action modals ===================== -->
+
+{# Request Approval modal. Posts to document_request_approval via XHR; sets status pending. #}
+<div class="modal fade" id="requestApprovalModal" tabindex="-1" aria-labelledby="requestApprovalModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="requestApprovalForm" method="post"
+          action="{% url 'document_request_approval' document.id %}">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title" id="requestApprovalModalLabel">
+          <span class="material-symbols-outlined align-middle me-1">how_to_reg</span>Request Approval
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted">Submit this document for approval. Reviewers will be notified.</p>
+        {# DocumentApprovalForm requires a status choice; the view forces pending_approval regardless. #}
+        <input type="hidden" name="status" value="approved">
+        <div class="mb-3">
+          <label for="requestApprovalComments" class="form-label">Reason for approval request</label>
+          <textarea class="form-control textarea-sm" id="requestApprovalComments" name="comments" rows="3"></textarea>
+        </div>
+        <div class="alert alert-danger d-none js-modal-error" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Submit for Approval</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# Approve / Reject review modal. Action URL is set per-trigger by JS. #}
+<div class="modal fade" id="reviewApprovalModal" tabindex="-1" aria-labelledby="reviewApprovalModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="reviewApprovalForm" method="post" action="">
+      {% csrf_token %}
+      <input type="hidden" name="status" id="reviewStatusInput" value="">
+      <div class="modal-header">
+        <h5 class="modal-title" id="reviewApprovalModalLabel">
+          <span class="material-symbols-outlined align-middle me-1">fact_check</span>Review Approval
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted mb-2" id="reviewModalBlurb"></p>
+        <div class="mb-3">
+          <label for="reviewComments" class="form-label">Review comments</label>
+          <textarea class="form-control textarea-sm" id="reviewComments" name="comments" rows="3"></textarea>
+        </div>
+        <div class="alert alert-danger d-none js-modal-error" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="reviewSubmitBtn">Submit</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# Add Tag modal. Posts to document_tag_create via XHR; appends a chip on success. #}
+<div class="modal fade" id="addTagModal" tabindex="-1" aria-labelledby="addTagModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="addTagForm" method="post"
+          action="{% url 'document_tag_create' %}?next={{ request.path|urlencode }}">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title" id="addTagModalLabel">
+          <span class="material-symbols-outlined align-middle me-1">label</span>Add Tag
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label for="addTagName" class="form-label">Tag Name <span class="text-danger" aria-hidden="true">*</span></label>
+          <input type="text" class="form-control" id="addTagName" name="name" required>
+        </div>
+        <div class="mb-3">
+          <label for="addTagDescription" class="form-label">Description (Optional)</label>
+          <textarea class="form-control textarea-sm" id="addTagDescription" name="description" rows="2"></textarea>
+        </div>
+        <div class="alert alert-danger d-none js-modal-error" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Tag</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  // Map document status -> .badge-status modifier (kept in sync with the template above).
+  var STATUS_BADGE = {
+    draft: 'is-pending',
+    pending_approval: 'is-review',
+    approved: 'is-done',
+    rejected: 'is-blocked',
+    archived: 'is-cancelled'
+  };
+
+  function getCsrf(form) {
+    var input = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    if (input) { return input.value; }
+    // Cookie fallback.
+    var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  function showModalError(form, msg) {
+    var box = form.querySelector('.js-modal-error');
+    if (box) { box.textContent = msg; box.classList.remove('d-none'); }
+  }
+  function clearModalError(form) {
+    var box = form.querySelector('.js-modal-error');
+    if (box) { box.textContent = ''; box.classList.add('d-none'); }
+  }
+
+  function setDocStatusBadge(status, display) {
+    var badge = document.getElementById('docStatusBadge');
+    if (!badge) { return; }
+    badge.className = 'badge-status ' + (STATUS_BADGE[status] || 'is-pending');
+    if (display) { badge.textContent = display; }
+  }
+
+  // Generic XHR form submit. On success, calls onOk(data) and closes the modal.
+  // On any failure (network, non-2xx, non-JSON) submits the form normally as a
+  // full-page fallback so behavior degrades gracefully.
+  function ajaxSubmit(form, onOk) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      clearModalError(form);
+      var fd = new FormData(form);
+      fetch(form.action, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: fd,
+        credentials: 'same-origin'
+      }).then(function (resp) {
+        var ct = resp.headers.get('Content-Type') || '';
+        if (!resp.ok || ct.indexOf('application/json') === -1) {
+          throw new Error('non-json');
+        }
+        return resp.json();
+      }).then(function (data) {
+        if (data && data.ok) {
+          onOk(data, form);
+          var modalEl = form.closest('.modal');
+          if (modalEl && window.bootstrap) {
+            var inst = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+            inst.hide();
+          }
+        } else {
+          showModalError(form, (data && data.message) || 'Could not complete the action.');
+        }
+      }).catch(function () {
+        // Graceful degradation: do a real full-page POST.
+        form.submit();
+      });
+    });
+  }
+
+  // --- Request Approval ---
+  var reqForm = document.getElementById('requestApprovalForm');
+  if (reqForm) {
+    ajaxSubmit(reqForm, function (data) {
+      setDocStatusBadge(data.status, data.status_display);
+    });
+  }
+
+  // --- Review (approve/reject) ---
+  var reviewModalEl = document.getElementById('reviewApprovalModal');
+  var reviewForm = document.getElementById('reviewApprovalForm');
+  if (reviewModalEl && reviewForm) {
+    reviewModalEl.addEventListener('show.bs.modal', function (event) {
+      var trigger = event.relatedTarget;
+      if (!trigger) { return; }
+      var action = trigger.getAttribute('data-action');         // 'approve' | 'reject'
+      var approvalId = trigger.getAttribute('data-approval-id');
+      clearModalError(reviewForm);
+      reviewForm.setAttribute('action', trigger.getAttribute('href'));
+      reviewForm.dataset.approvalId = approvalId;
+      reviewForm.querySelector('#reviewStatusInput').value = (action === 'approve') ? 'approved' : 'rejected';
+      reviewModalEl.querySelector('#reviewApprovalModalLabel').innerHTML =
+        '<span class="material-symbols-outlined align-middle me-1">fact_check</span>' +
+        (action === 'approve' ? 'Approve Document' : 'Reject Document');
+      reviewModalEl.querySelector('#reviewModalBlurb').textContent =
+        (action === 'approve')
+          ? 'This will mark the document as approved and notify the requester.'
+          : 'This will mark the document as rejected and notify the requester.';
+      var btn = reviewModalEl.querySelector('#reviewSubmitBtn');
+      btn.textContent = (action === 'approve') ? 'Approve' : 'Reject';
+      btn.className = 'btn ' + (action === 'approve' ? 'btn-success' : 'btn-danger');
+    });
+
+    ajaxSubmit(reviewForm, function (data, form) {
+      // Update the document status badge.
+      setDocStatusBadge(data.document_status, data.document_status_display);
+      // Update the specific approval item in place.
+      var id = form.dataset.approvalId;
+      var item = document.getElementById('approval-' + id);
+      if (item) {
+        item.classList.remove('approval-item-pending');
+        item.classList.add('approval-item-' + data.approval_status);
+        var statusEl = item.querySelector('.js-approval-status');
+        if (statusEl && data.approval_status_display) { statusEl.textContent = data.approval_status_display; }
+        var actions = item.querySelector('.js-approval-actions');
+        if (actions) { actions.remove(); }
+        if (data.reviewed_by) {
+          var note = document.createElement('div');
+          note.className = 'mt-2 text-muted small';
+          note.textContent = 'Reviewed by ' + data.reviewed_by;
+          item.appendChild(note);
+        }
+      }
+    });
+  }
+
+  // --- Add Tag ---
+  var tagForm = document.getElementById('addTagForm');
+  if (tagForm) {
+    ajaxSubmit(tagForm, function (data) {
+      var section = document.getElementById('tagsKeywordsSection');
+      var list = document.getElementById('docTagList');
+      if (section) { section.style.display = ''; }
+      if (list) {
+        var chip = document.createElement('span');
+        chip.className = 'skill-badge';
+        chip.textContent = data.name;
+        list.appendChild(chip);
+      }
+      tagForm.reset();
+    });
+  }
+})();
+</script>
 {% endblock %}

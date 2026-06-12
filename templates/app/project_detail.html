@@ -8,7 +8,12 @@
 <div class="page-actions">
     <a href="{% url 'project_update' project.id %}" class="btn btn-primary"><span class="material-symbols-outlined me-1">edit</span>Edit</a>
     <a href="{% url 'project_gantt' project.id %}" class="btn btn-outline-primary"><span class="material-symbols-outlined me-1">timeline</span>Gantt Chart</a>
-    <a href="{% url 'compute_all_matches' %}" class="btn btn-outline-secondary"><span class="material-symbols-outlined me-1">join_inner</span>Recompute Matches</a>
+    {# Recompute matches for THIS project; honors ?next= so the updated endpoint returns to this page. #}
+    <a href="{% url 'compute_matches_for_project' project.id %}?next={{ request.path|urlencode }}"
+       class="btn btn-outline-secondary js-recompute"
+       data-spinner-label="Recomputing…">
+        <span class="material-symbols-outlined me-1">join_inner</span><span class="js-recompute-text">Recompute Matches</span>
+    </a>
     <a href="{% url 'document_create_for_project' project_id=project.id %}" class="btn btn-outline-secondary"><span class="material-symbols-outlined me-1">note_add</span>Upload Document</a>
 </div>
 
@@ -37,35 +42,109 @@
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
         <span>Milestones &amp; Deliverables</span>
-        <span>
-            <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-sm btn-primary me-1">Add Milestone</a>
-            <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-sm btn-primary">Add Deliverable</a>
+        <span class="d-flex gap-1">
+            {# Inline quick-add affordances (Bootstrap collapse). Full forms remain behind "Advanced". #}
+            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="collapse" data-bs-target="#quickAddMilestone" aria-expanded="false" aria-controls="quickAddMilestone">
+                <span class="material-symbols-outlined align-middle me-1" style="font-size:1rem;">add</span>Milestone
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="collapse" data-bs-target="#quickAddDeliverable" aria-expanded="false" aria-controls="quickAddDeliverable">
+                <span class="material-symbols-outlined align-middle me-1" style="font-size:1rem;">add</span>Deliverable
+            </button>
         </span>
     </div>
+
+    {# Quick-add: Milestone. Plain full-page POST to the existing create URL; redirects back here. Works without JS once expanded. #}
+    <div class="collapse" id="quickAddMilestone">
+        <div class="card-body border-bottom">
+            <form method="post" action="{% url 'milestone_create' project_id=project.id %}" class="row g-2 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="project" value="{{ project.id }}">
+                <div class="col-md-5">
+                    <label class="form-label small mb-1" for="qa_milestone_title">Title</label>
+                    <input type="text" name="title" id="qa_milestone_title" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small mb-1" for="qa_milestone_date">Date</label>
+                    <input type="date" name="date" id="qa_milestone_date" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-3 d-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-success flex-grow-1">Save</button>
+                    <a href="{% url 'milestone_create' project_id=project.id %}" class="btn btn-sm btn-outline-secondary" title="Open the full milestone form">Advanced</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {# Quick-add: Deliverable. #}
+    <div class="collapse" id="quickAddDeliverable">
+        <div class="card-body border-bottom">
+            <form method="post" action="{% url 'deliverable_create' project_id=project.id %}" class="row g-2 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="project" value="{{ project.id }}">
+                <div class="col-md-5">
+                    <label class="form-label small mb-1" for="qa_deliverable_title">Title</label>
+                    <input type="text" name="title" id="qa_deliverable_title" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small mb-1" for="qa_deliverable_due">Due Date</label>
+                    <input type="date" name="due_date" id="qa_deliverable_due" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-3 d-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-success flex-grow-1">Save</button>
+                    <a href="{% url 'deliverable_create' project_id=project.id %}" class="btn btn-sm btn-outline-secondary" title="Open the full deliverable form">Advanced</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card-body">
         {% if milestones or deliverables %}
             <div class="list-group">
                 {% for milestone in milestones|slice:":2" %}
-                    <a href="{% url 'milestone_detail' milestone.id %}" class="list-group-item list-group-item-action">
-                        <div class="d-flex w-100 justify-content-between">
-                            <span><span class="badge bg-danger me-1">Milestone</span>{{ milestone.title }}</span>
-                            <small class="text-muted">{{ milestone.date|date:"M j, Y" }}</small>
+                    <div class="list-group-item d-flex w-100 justify-content-between align-items-center js-row" data-toggle-url="{% url 'milestone_toggle' milestone.id %}">
+                        <a href="{% url 'milestone_detail' milestone.id %}" class="text-decoration-none flex-grow-1 me-2">
+                            <span class="badge bg-danger me-1">Milestone</span>{{ milestone.title }}
+                            <small class="text-muted ms-1">{{ milestone.date|date:"M j, Y" }}</small>
+                        </a>
+                        <div class="d-flex align-items-center gap-2">
+                            {# Clickable status badge -> milestone_toggle (JSON). Falls back to the detail link above. #}
+                            <button type="button"
+                                    class="badge-status js-milestone-badge {% if milestone.completed %}is-done{% elif milestone.is_overdue %}is-blocked{% else %}is-pending{% endif %}"
+                                    title="Toggle completion">
+                                <span class="js-badge-text">{% if milestone.completed %}Completed{% elif milestone.is_overdue %}Overdue{% else %}Pending{% endif %}</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    data-delete-url="{% url 'milestone_delete' milestone.id %}"
+                                    data-delete-label="Milestone: {{ milestone.title }}"
+                                    data-bs-toggle="modal" data-bs-target="#confirmDeleteModal"
+                                    title="Delete milestone">
+                                <span class="material-symbols-outlined align-middle" style="font-size:1rem;">delete</span>
+                            </button>
                         </div>
-                        {% if milestone.completed %}<small class="text-success">✓ Completed</small>
-                        {% elif milestone.is_overdue %}<small class="text-danger">⚠️ Overdue</small>
-                        {% else %}<small class="text-muted">Pending</small>{% endif %}
-                    </a>
+                    </div>
                 {% endfor %}
                 {% for deliverable in deliverables|slice:":2" %}
-                    <a href="{% url 'deliverable_detail' deliverable.id %}" class="list-group-item list-group-item-action">
-                        <div class="d-flex w-100 justify-content-between">
-                            <span><span class="badge bg-success me-1">Deliverable</span>{{ deliverable.title }}</span>
-                            <small class="text-muted">Due: {{ deliverable.due_date|date:"M j, Y" }}</small>
+                    <div class="list-group-item d-flex w-100 justify-content-between align-items-center js-row" data-toggle-url="{% url 'deliverable_toggle' deliverable.id %}">
+                        <a href="{% url 'deliverable_detail' deliverable.id %}" class="text-decoration-none flex-grow-1 me-2">
+                            <span class="badge bg-success me-1">Deliverable</span>{{ deliverable.title }}
+                            <small class="text-muted ms-1">Due: {{ deliverable.due_date|date:"M j, Y" }}</small>
+                        </a>
+                        <div class="d-flex align-items-center gap-2">
+                            {# Clickable status badge -> deliverable_toggle (JSON). Falls back to the detail link above. #}
+                            <button type="button"
+                                    class="badge-status js-deliverable-badge {% if deliverable.delivered %}is-done{% elif deliverable.is_overdue %}is-blocked{% else %}is-pending{% endif %}"
+                                    title="Toggle delivered">
+                                <span class="js-badge-text">{% if deliverable.delivered %}Delivered{% elif deliverable.is_overdue %}Overdue{% else %}Pending{% endif %}</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    data-delete-url="{% url 'deliverable_delete' deliverable.id %}"
+                                    data-delete-label="Deliverable: {{ deliverable.title }}"
+                                    data-bs-toggle="modal" data-bs-target="#confirmDeleteModal"
+                                    title="Delete deliverable">
+                                <span class="material-symbols-outlined align-middle" style="font-size:1rem;">delete</span>
+                            </button>
                         </div>
-                        {% if deliverable.delivered %}<small class="text-success">✓ Delivered</small>
-                        {% elif deliverable.is_overdue %}<small class="text-danger">⚠️ Overdue</small>
-                        {% else %}<small class="text-muted">Pending</small>{% endif %}
-                    </a>
+                    </div>
                 {% endfor %}
             </div>
             {% if milestones.count > 2 or deliverables.count > 2 %}
@@ -81,30 +160,94 @@
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
         <span>Tasks</span>
-        <a href="{% url 'task_create' project_id=project.id %}" class="btn btn-sm btn-primary">Add Task</a>
+        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="collapse" data-bs-target="#quickAddTask" aria-expanded="false" aria-controls="quickAddTask">
+            <span class="material-symbols-outlined align-middle me-1" style="font-size:1rem;">add</span>Add Task
+        </button>
     </div>
+
+    {# Quick-add: Task. Minimal fields; full form (assignments, budget, skills) remains behind "Advanced". #}
+    <div class="collapse" id="quickAddTask">
+        <div class="card-body border-bottom">
+            <form method="post" action="{% url 'task_create' project_id=project.id %}" class="row g-2 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="project" value="{{ project.id }}">
+                {# TaskAssignmentInlineFormSet management form: submit an empty formset so the create view validates. #}
+                <input type="hidden" name="assignments-TOTAL_FORMS" value="0">
+                <input type="hidden" name="assignments-INITIAL_FORMS" value="0">
+                <input type="hidden" name="assignments-MIN_NUM_FORMS" value="0">
+                <input type="hidden" name="assignments-MAX_NUM_FORMS" value="1000">
+                <div class="col-md-4">
+                    <label class="form-label small mb-1" for="qa_task_title">Title</label>
+                    <input type="text" name="title" id="qa_task_title" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-1" for="qa_task_status">Status</label>
+                    <select name="status" id="qa_task_status" class="form-select form-select-sm">
+                        <option value="not_started" selected>Not Started</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="completed">Completed</option>
+                        <option value="blocked">Blocked</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1" for="qa_task_start">Start</label>
+                    <input type="date" name="start_date" id="qa_task_start" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1" for="qa_task_end">End</label>
+                    <input type="date" name="end_date" id="qa_task_end" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1 d-flex flex-column gap-1">
+                    <button type="submit" class="btn btn-sm btn-success">Save</button>
+                </div>
+                <div class="col-12">
+                    <a href="{% url 'task_create' project_id=project.id %}" class="small text-decoration-none">Advanced (assignments, budget, skills)…</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card-body">
         {% if tasks %}
             <div class="list-group">
                 {% for task in tasks|slice:":5" %}
-                    <a href="{% url 'task_detail' task.id %}" class="list-group-item list-group-item-action">
-                        <div class="d-flex w-100 justify-content-between">
-                            <span class="fw-semibold">{{ task.title }}</span>
-                            {% if task.status == 'not_started' %}<span class="badge bg-secondary">Not Started</span>
-                            {% elif task.status == 'in_progress' %}<span class="badge bg-primary">In Progress</span>
-                            {% elif task.status == 'completed' %}<span class="badge bg-success">Completed</span>
-                            {% elif task.status == 'blocked' %}<span class="badge bg-danger">Blocked</span>{% endif %}
+                    <div class="list-group-item js-row" data-status-url="{% url 'update_task_status' task.id %}">
+                        <div class="d-flex w-100 justify-content-between align-items-center">
+                            <a href="{% url 'task_detail' task.id %}" class="fw-semibold text-decoration-none flex-grow-1 me-2">{{ task.title }}</a>
+                            <div class="d-flex align-items-center gap-2">
+                                {# Inline status select -> update_task_status (JSON). #}
+                                <span class="badge-status js-status-badge
+                                    {% if task.status == 'completed' %}is-done
+                                    {% elif task.status == 'in_progress' %}is-progress
+                                    {% elif task.status == 'blocked' %}is-blocked
+                                    {% else %}is-pending{% endif %}">
+                                    <span class="js-status-text">{{ task.get_status_display }}</span>
+                                </span>
+                                <select class="form-select form-select-sm js-status-select" style="width:auto;" aria-label="Update status for {{ task.title }}">
+                                    <option value="not_started" {% if task.status == 'not_started' %}selected{% endif %}>Not Started</option>
+                                    <option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                                    <option value="completed" {% if task.status == 'completed' %}selected{% endif %}>Completed</option>
+                                    <option value="blocked" {% if task.status == 'blocked' %}selected{% endif %}>Blocked</option>
+                                </select>
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        data-delete-url="{% url 'task_delete' task.id %}"
+                                        data-delete-label="Task: {{ task.title }}"
+                                        data-bs-toggle="modal" data-bs-target="#confirmDeleteModal"
+                                        title="Delete task">
+                                    <span class="material-symbols-outlined align-middle" style="font-size:1rem;">delete</span>
+                                </button>
+                            </div>
                         </div>
                         <small class="text-muted">{{ task.start_date|date:"M j" }} – {{ task.end_date|date:"M j, Y" }}</small>
                         {% if task.assigned_to %}<small class="text-muted"> · {{ task.assigned_to.name }}</small>{% endif %}
-                    </a>
+                    </div>
                 {% endfor %}
             </div>
             {% if tasks.count > 5 %}
                 <div class="text-center mt-2"><a href="{% url 'project_gantt' project.id %}#tasks" class="btn btn-sm btn-outline-primary">View All Tasks</a></div>
             {% endif %}
         {% else %}
-            <p class="text-muted mb-0">No tasks defined yet. <a href="{% url 'task_create' project_id=project.id %}">Add the first task</a>.</p>
+            <p class="text-muted mb-0">No tasks defined yet. <a href="#" data-bs-toggle="collapse" data-bs-target="#quickAddTask">Add the first task</a>.</p>
         {% endif %}
     </div>
 </div>
@@ -155,7 +298,14 @@
 
 <!-- Personnel Matches -->
 <div class="card mb-4">
-    <div class="card-header">Top Personnel Matches</div>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Top Personnel Matches</span>
+        {# Per-project recompute; spinner + disabled handled by JS, GET-link fallback otherwise. #}
+        <a href="{% url 'compute_matches_for_project' project.id %}?next={{ request.path|urlencode }}"
+           class="btn btn-sm btn-outline-secondary js-recompute" data-spinner-label="Recomputing…">
+            <span class="material-symbols-outlined align-middle me-1" style="font-size:1rem;">join_inner</span><span class="js-recompute-text">Recompute</span>
+        </a>
+    </div>
     <div class="card-body">
         {% if matches %}
             <div class="table-responsive">
@@ -178,4 +328,134 @@
         {% endif %}
     </div>
 </div>
+
+{# The shared delete modal is provided once by base.html; per-row delete controls target #confirmDeleteModal there. #}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    // --- CSRF helper (cookie first, matches the rest of the app) ---
+    function getCsrfToken() {
+        var name = 'csrftoken';
+        if (document.cookie) {
+            var cookies = document.cookie.split(';');
+            for (var i = 0; i < cookies.length; i++) {
+                var c = cookies[i].trim();
+                if (c.indexOf(name + '=') === 0) {
+                    return decodeURIComponent(c.substring(name.length + 1));
+                }
+            }
+        }
+        return '';
+    }
+
+    // === 1. Inline task status (JSON POST to update_task_status) ===
+    function setStatusBadge(badge, status, label) {
+        badge.classList.remove('is-pending', 'is-progress', 'is-blocked', 'is-done', 'is-review', 'is-active', 'is-cancelled');
+        if (status === 'completed') { badge.classList.add('is-done'); }
+        else if (status === 'in_progress') { badge.classList.add('is-progress'); }
+        else if (status === 'blocked') { badge.classList.add('is-blocked'); }
+        else { badge.classList.add('is-pending'); }
+        var textEl = badge.querySelector('.js-status-text');
+        if (textEl) { textEl.textContent = label; }
+    }
+
+    document.querySelectorAll('.js-row[data-status-url]').forEach(function (row) {
+        var select = row.querySelector('.js-status-select');
+        var badge = row.querySelector('.js-status-badge');
+        if (!select || !badge) { return; }
+        var url = row.getAttribute('data-status-url');
+
+        select.addEventListener('change', function () {
+            var newStatus = select.value;
+            var newLabel = select.options[select.selectedIndex].text;
+            var previous = select.getAttribute('data-prev') || select.value;
+            select.disabled = true;
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ status: newStatus })
+            })
+            .then(function (resp) { if (!resp.ok) { throw new Error('bad status'); } return resp.json(); })
+            .then(function (data) {
+                if (data && data.success) {
+                    setStatusBadge(badge, data.status, newLabel);
+                    select.setAttribute('data-prev', newStatus);
+                } else {
+                    throw new Error((data && data.error) || 'update failed');
+                }
+            })
+            .catch(function () {
+                // Revert the select on failure so the UI matches server state.
+                select.value = previous;
+                alert('Could not update task status. Please try again.');
+            })
+            .finally(function () { select.disabled = false; });
+        });
+        select.setAttribute('data-prev', select.value);
+    });
+
+    // === Generic toggle for milestone/deliverable status badges (form-encoded POST) ===
+    function wireToggleBadge(badgeSelector, doneLabel, pendingLabel, completedKey) {
+        document.querySelectorAll(badgeSelector).forEach(function (badge) {
+            var row = badge.closest('.js-row');
+            if (!row) { return; }
+            var url = row.getAttribute('data-toggle-url');
+            if (!url) { return; }
+            badge.style.cursor = 'pointer';
+            badge.addEventListener('click', function () {
+                badge.disabled = true;
+                fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCsrfToken(),
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(function (resp) { if (!resp.ok) { throw new Error('bad status'); } return resp.json(); })
+                .then(function (data) {
+                    if (!data || !data.ok) { throw new Error('toggle failed'); }
+                    var done = completedKey === 'completed' ? data.completed : (data.delivered);
+                    badge.classList.remove('is-done', 'is-pending', 'is-blocked');
+                    badge.classList.add(done ? 'is-done' : 'is-pending');
+                    var textEl = badge.querySelector('.js-badge-text');
+                    if (textEl) { textEl.textContent = done ? doneLabel : pendingLabel; }
+                })
+                .catch(function () { alert('Could not update. Please try again.'); })
+                .finally(function () { badge.disabled = false; });
+            });
+        });
+    }
+    wireToggleBadge('.js-milestone-badge', 'Completed', 'Pending', 'completed');
+    wireToggleBadge('.js-deliverable-badge', 'Delivered', 'Pending', 'delivered');
+
+    // === 3. Recompute matches: spinner + disabled while navigating ===
+    document.querySelectorAll('.js-recompute').forEach(function (link) {
+        link.addEventListener('click', function () {
+            // Let the normal navigation happen (GET-link fallback), but show progress.
+            if (link.classList.contains('disabled')) { return; }
+            link.classList.add('disabled');
+            link.setAttribute('aria-disabled', 'true');
+            var icon = link.querySelector('.material-symbols-outlined');
+            if (icon) {
+                icon.textContent = 'progress_activity';
+                icon.style.animation = 'spin 1s linear infinite';
+            }
+            var textEl = link.querySelector('.js-recompute-text');
+            if (textEl && link.getAttribute('data-spinner-label')) {
+                textEl.textContent = link.getAttribute('data-spinner-label');
+            }
+        });
+    });
+})();
+</script>
+<style>
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.js-recompute .material-symbols-outlined { display: inline-block; }
+</style>
 {% endblock %}

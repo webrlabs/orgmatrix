@@ -302,7 +302,11 @@
       var resp = await fetch(PROCESS_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
-        body: JSON.stringify({ message: message })
+        body: JSON.stringify({
+          message: message,
+          page_path: window.location.pathname,
+          page_title: document.title
+        })
       });
       if (loading && loading.parentNode) loading.parentNode.removeChild(loading);
       if (resp.ok) {

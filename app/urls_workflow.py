@@ -1,10 +1,11 @@
 """
 URL patterns for the document workflow system.
 
-Structure (DocumentWorkflow/WorkflowStep) and routing (instances, assignments,
-approval tasks) live in app.models; execution tracking (EnhancedWorkflowExecution,
-StepExecutionLog, AIActionResult) lives in app.enhanced_workflow_models and is
-driven by app.workflow_engine.
+Structure (DocumentWorkflow/WorkflowStep), runs (DocumentWorkflowInstance, which
+is the single "workflow run" after the execution merge), assignments, and
+approval tasks live in app.models; per-step execution tracking (StepExecutionLog,
+AIActionResult) lives in app.enhanced_workflow_models and is driven by
+app.workflow_engine.
 """
 
 from django.urls import path
@@ -80,8 +81,8 @@ urlpatterns = [
 
     # Workflow executions (engine runs)
     path('workflow-executions/', WorkflowExecutionListView.as_view(), name='workflow_execution_list'),
-    path('workflow-execution/<uuid:pk>/', WorkflowExecutionDetailView.as_view(), name='workflow_execution_detail'),
-    path('workflow-execution/<uuid:execution_id>/cancel/', WorkflowExecutionCancelView.as_view(), name='cancel_workflow_execution'),
-    path('workflow-execution/<uuid:execution_id>/retry/', WorkflowExecutionRetryView.as_view(), name='retry_workflow_execution'),
-    path('workflow-execution/<uuid:execution_id>/upload/', WorkflowExecutionUploadResumeView.as_view(), name='workflow_execution_upload_resume'),
+    path('workflow-execution/<int:pk>/', WorkflowExecutionDetailView.as_view(), name='workflow_execution_detail'),
+    path('workflow-execution/<int:execution_id>/cancel/', WorkflowExecutionCancelView.as_view(), name='cancel_workflow_execution'),
+    path('workflow-execution/<int:execution_id>/retry/', WorkflowExecutionRetryView.as_view(), name='retry_workflow_execution'),
+    path('workflow-execution/<int:execution_id>/upload/', WorkflowExecutionUploadResumeView.as_view(), name='workflow_execution_upload_resume'),
 ]

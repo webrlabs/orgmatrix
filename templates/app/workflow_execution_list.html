@@ -84,8 +84,8 @@
                 <div class="execution-header-card">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
-                            <h6 class="mb-1">{{ execution.workflow_instance.workflow.name }}</h6>
-                            <small class="text-muted">{{ execution.workflow_instance.document.title|truncatewords:4 }}</small>
+                            <h6 class="mb-1">{{ execution.workflow.name }}</h6>
+                            <small class="text-muted">{{ execution.document.title|truncatewords:4 }}</small>
                         </div>
                         <span class="badge-status
                             {% if execution.status == 'completed' %}is-done
@@ -101,7 +101,7 @@
                 <div class="execution-body">
                     <div class="row small text-muted mb-2">
                         <div class="col-6">
-                            <i class="fas fa-user me-1"></i>{{ execution.workflow_instance.initiated_by.name|truncatewords:2 }}
+                            <i class="fas fa-user me-1"></i>{{ execution.initiated_by.name|truncatewords:2 }}
                         </div>
                         <div class="col-6 text-end">
                             <i class="fas fa-clock me-1"></i>{{ execution.started_at|timesince }} ago
@@ -116,7 +116,7 @@
                         </div>
                         <div class="progress" style="height: 6px;">
                             <div class="progress-bar bg-primary" role="progressbar" 
-                                 style="width: {% widthratio execution.current_step_order execution.workflow_instance.workflow.steps.count 100 %}%"></div>
+                                 style="width: {% widthratio execution.current_step_order execution.workflow.steps.count 100 %}%"></div>
                         </div>
                     </div>
                     {% endif %}
@@ -129,7 +129,7 @@
                                 <small class="text-muted">Status</small>
                             </div>
                             <div class="col-6 stat-item">
-                                <span class="stat-number text-info">{{ execution.step_logs.count }}</span>
+                                <span class="stat-number text-info">{{ execution.step_execution_logs.count }}</span>
                                 <small class="text-muted">Steps</small>
                             </div>
                         </div>
@@ -149,7 +149,7 @@
                             <i class="fas fa-eye me-1"></i>View Details
                         </a>
                         
-                        {% if execution.status == 'failed' and execution.can_retry %}
+                        {% if execution.status == 'failed' %}
                         <form method="post" action="{% url 'retry_workflow_execution' execution.pk %}" class="d-inline">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-warning btn-sm w-100">

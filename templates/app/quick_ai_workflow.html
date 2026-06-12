@@ -20,7 +20,7 @@
         </div>
         <div class="card-body" id="analysisStatusRegion" data-status="{{ execution.status }}">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="mb-0">Document: {{ execution.workflow_instance.document.title }}</h5>
+                <h5 class="mb-0">Document: {{ execution.document.title }}</h5>
                 <span class="badge-status
                     {% if execution.status == 'completed' %}is-done
                     {% elif execution.status == 'running' %}is-progress
@@ -75,7 +75,7 @@
 
             {% if execution.status == 'completed' %}
             <div class="d-flex justify-content-end gap-2 mt-4">
-                <a href="{% url 'document_detail' execution.workflow_instance.document.id %}" class="btn btn-primary">
+                <a href="{% url 'document_detail' execution.document.id %}" class="btn btn-primary">
                     <span class="material-symbols-outlined">description</span> View Document
                 </a>
                 <button class="btn btn-outline-secondary" id="runNewAnalysisBtn" type="button">

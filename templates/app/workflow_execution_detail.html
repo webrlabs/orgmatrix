@@ -1,17 +1,17 @@
 {% extends 'base.html' %}
 {% load form_filters %}
 
-{% block title %}Workflow Execution - {{ execution.workflow_instance.document.title }}{% endblock %}
+{% block title %}Workflow Execution - {{ execution.document.title }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
     <div class="page-header-slim">
         <div>
             <h1 class="page-title">Workflow Execution</h1>
-            <p class="page-subtitle">{{ execution.workflow_instance.workflow.name }}</p>
+            <p class="page-subtitle">{{ execution.workflow.name }}</p>
         </div>
         <div class="page-header-actions">
-            {% if execution.status == 'failed' and execution.can_retry %}
+            {% if execution.status == 'failed' %}
             <form method="post" action="{% url 'retry_workflow_execution' execution_id=execution.id %}" class="d-inline">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-sm btn-primary">
@@ -66,8 +66,8 @@
                 <div class="row mb-2">
                     <div class="col-md-4 fw-bold">Document:</div>
                     <div class="col-md-8">
-                        <a href="{% url 'document_detail' pk=execution.workflow_instance.document.id %}">
-                            {{ execution.workflow_instance.document.title }}
+                        <a href="{% url 'document_detail' pk=execution.document.id %}">
+                            {{ execution.document.title }}
                         </a>
                     </div>
                 </div>
@@ -75,15 +75,15 @@
                 <div class="row mb-2">
                     <div class="col-md-4 fw-bold">Workflow:</div>
                     <div class="col-md-8">
-                        <a href="{% url 'workflow_detail' pk=execution.workflow_instance.workflow.id %}">
-                            {{ execution.workflow_instance.workflow.name }}
+                        <a href="{% url 'workflow_detail' pk=execution.workflow.id %}">
+                            {{ execution.workflow.name }}
                         </a>
                     </div>
                 </div>
 
                 <div class="row mb-2">
                     <div class="col-md-4 fw-bold">Started by:</div>
-                    <div class="col-md-8">{{ execution.workflow_instance.initiated_by.name }}</div>
+                    <div class="col-md-8">{{ execution.initiated_by.name }}</div>
                 </div>
 
                 <div class="row mb-2">

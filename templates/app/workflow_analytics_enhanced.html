@@ -226,12 +226,12 @@
             <div class="recent-execution status-{{ execution.status }}">
                 <div class="row align-items-center">
                     <div class="col-md-4">
-                        <strong>{{ execution.workflow_instance.workflow.name }}</strong>
+                        <strong>{{ execution.workflow.name }}</strong>
                         <br>
-                        <small class="text-muted">{{ execution.workflow_instance.document.title|truncatewords:5 }}</small>
+                        <small class="text-muted">{{ execution.document.title|truncatewords:5 }}</small>
                     </div>
                     <div class="col-md-3">
-                        <small class="text-muted">By:</small> {{ execution.workflow_instance.initiated_by.name }}
+                        <small class="text-muted">By:</small> {{ execution.initiated_by.name }}
                     </div>
                     <div class="col-md-2">
                         <span class="badge

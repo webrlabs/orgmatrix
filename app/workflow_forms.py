@@ -90,20 +90,20 @@ class ApprovalTaskForm(forms.ModelForm):
         approved = self.action == 'approve'
 
         if commit:
-            # If this instance is driven by the execution engine, let the
-            # engine record the decision and advance the workflow.
-            from .enhanced_workflow_models import EnhancedWorkflowExecution
-            execution = EnhancedWorkflowExecution.objects.filter(
-                workflow_instance=assignment.workflow_instance,
-                status='running'
-            ).first()
+            # If this run is driven by the execution engine (it has been
+            # started and is not yet terminal), let the engine record the
+            # decision and advance the workflow.
+            instance = assignment.workflow_instance
+            engine_driven = (
+                instance.started_at is not None
+                and instance.status not in instance.TERMINAL_STATUSES
+            )
 
-            if execution:
+            if engine_driven:
                 from .workflow_engine import WorkflowExecutionEngine
                 engine = WorkflowExecutionEngine(
-                    workflow_instance_id=assignment.workflow_instance.id
+                    workflow_instance_id=instance.id
                 )
-                engine.execution = execution
                 engine.handle_approval_result(
                     assignment_id=assignment.id,
                     approved=approved,

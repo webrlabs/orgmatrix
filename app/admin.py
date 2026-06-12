@@ -142,7 +142,7 @@ from .models import (
     WorkflowAssignment, ApprovalTask,
 )
 from .enhanced_workflow_models import (
-    EnhancedWorkflowExecution, StepExecutionLog, AIActionResult,
+    StepExecutionLog, AIActionResult,
     AIPromptTemplate, WorkflowAnalytics,
 )
 
@@ -166,7 +166,8 @@ class WorkflowStepAdmin(admin.ModelAdmin):
 
 @admin.register(DocumentWorkflowInstance)
 class DocumentWorkflowInstanceAdmin(admin.ModelAdmin):
-    list_display = ('document', 'workflow', 'status', 'priority', 'initiated_by', 'initiated_at', 'completed_at')
+    list_display = ('document', 'workflow', 'status', 'priority', 'current_step_order',
+                    'initiated_by', 'initiated_at', 'started_at', 'completed_at')
     list_filter = ('status', 'priority')
     search_fields = ('document__title', 'workflow__name')
     readonly_fields = ('initiated_at',)
@@ -185,15 +186,9 @@ class ApprovalTaskAdmin(admin.ModelAdmin):
     search_fields = ('title', 'assigned_to__name')
     readonly_fields = ('created_at',)
 
-@admin.register(EnhancedWorkflowExecution)
-class EnhancedWorkflowExecutionAdmin(admin.ModelAdmin):
-    list_display = ('id', 'workflow_instance', 'status', 'current_step_order', 'started_at', 'completed_at')
-    list_filter = ('status',)
-    readonly_fields = ('started_at',)
-
 @admin.register(StepExecutionLog)
 class StepExecutionLogAdmin(admin.ModelAdmin):
-    list_display = ('workflow_execution', 'step_order', 'step', 'status', 'started_at', 'completed_at')
+    list_display = ('workflow_instance', 'step_order', 'step', 'status', 'started_at', 'completed_at')
     list_filter = ('status',)
 
 @admin.register(AIActionResult)

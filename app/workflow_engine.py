@@ -17,7 +17,7 @@ from .models import (
     ApprovalTask
 )
 from .enhanced_workflow_models import (
-    EnhancedWorkflowExecution, StepExecutionLog, AIActionResult, WorkflowAnalytics
+    StepExecutionLog, AIActionResult, WorkflowAnalytics
 )
 from .llm.executor import get_llm_executor
 
@@ -42,16 +42,20 @@ class WorkflowExecutionEngine:
         self.workflow_instance = DocumentWorkflowInstance.objects.get(id=workflow_instance_id)
         self.workflow = self.workflow_instance.workflow
         self.document = self.workflow_instance.document
-        self.execution = None
+        # The workflow instance IS the run after the EnhancedWorkflowExecution
+        # merge. Keep ``self.execution`` as an alias to the same object so the
+        # rest of the engine (and methods invoked on a freshly-constructed
+        # engine, e.g. approvals/uploads) operate on a populated run.
+        self.execution = self.workflow_instance
         self.current_step = None
-        self.execution_context = {}
-        
-    def start_execution(self) -> EnhancedWorkflowExecution:
+        self.execution_context = self.workflow_instance.execution_context or {}
+
+    def start_execution(self) -> DocumentWorkflowInstance:
         """
-        Start a new execution of the workflow.
-        
+        Start a new execution of the workflow run.
+
         Returns:
-            The created WorkflowExecution instance
+            The DocumentWorkflowInstance (the run) being executed
         """
         # The engine executes steps strictly in step_order. The data model
         # advertises 'parallel' and 'mixed' workflow_types, but no concurrent
@@ -70,14 +74,16 @@ class WorkflowExecutionEngine:
             )
 
         with transaction.atomic():
-            # Create a new execution record
-            self.execution = EnhancedWorkflowExecution.objects.create(
-                workflow_instance=self.workflow_instance,
-                status='pending',
-                current_step_order=1,
-                execution_context={}
-            )
-            
+            # Initialize the run's execution-tracking fields on the instance.
+            self.execution = self.workflow_instance
+            self.execution.status = 'pending'
+            self.execution.current_step_order = 1
+            self.execution.execution_context = {}
+            self.execution.error_message = ''
+            self.execution.started_at = timezone.now()
+            self.execution.completed_at = None
+            self.execution.save()
+
             # Initialize execution context with document and workflow info
             self.execution_context = {
                 'document': {
@@ -112,7 +118,7 @@ class WorkflowExecutionEngine:
             steps = self.workflow.steps.all().order_by('step_order')
             for step in steps:
                 StepExecutionLog.objects.create(
-                    workflow_execution=self.execution,
+                    workflow_instance=self.execution,
                     step=step,
                     step_order=step.step_order,
                     status='not_started'
@@ -138,14 +144,15 @@ class WorkflowExecutionEngine:
         Returns:
             The StepExecutionLog for the executed step, or None if no more steps
         """
-        # Reload execution to get the latest context
-        self.execution = EnhancedWorkflowExecution.objects.get(id=self.execution.id)
+        # Reload the run to get the latest persisted context. refresh_from_db
+        # keeps self.execution and self.workflow_instance as the same object.
+        self.execution.refresh_from_db()
         self.execution_context = self.execution.execution_context
         
         # Get the next step to execute
         try:
             step_log = StepExecutionLog.objects.get(
-                workflow_execution=self.execution,
+                workflow_instance=self.execution,
                 step_order=self.execution.current_step_order,
                 status__in=['not_started', 'failed']  # Allow retrying failed steps
             )
@@ -235,7 +242,7 @@ class WorkflowExecutionEngine:
                     step_id = value.split('_')[1]
                     try:
                         prev_step_log = StepExecutionLog.objects.get(
-                            workflow_execution=self.execution,
+                            workflow_instance=self.execution,
                             step__id=step_id,
                             status='completed'
                         )
@@ -617,7 +624,7 @@ class WorkflowExecutionEngine:
 
             # Get the step execution log
             step_log = StepExecutionLog.objects.get(
-                workflow_execution=self.execution,
+                workflow_instance=self.execution,
                 step=assignment.workflow_step
             )
 
@@ -683,7 +690,7 @@ class WorkflowExecutionEngine:
             # upload. It was left in the 'running' state by
             # _execute_document_upload_step.
             step_log = StepExecutionLog.objects.get(
-                workflow_execution=self.execution,
+                workflow_instance=self.execution,
                 step_order=self.execution.current_step_order,
                 status='running'
             )
@@ -738,7 +745,7 @@ class WorkflowExecutionEngine:
             return None
         try:
             step_log = StepExecutionLog.objects.get(
-                workflow_execution=self.execution,
+                workflow_instance=self.execution,
                 step_order=self.execution.current_step_order,
                 status='running'
             )
@@ -756,7 +763,7 @@ class WorkflowExecutionEngine:
         # Check if all required steps are completed
         steps = self.workflow.steps.filter(is_required=True)
         incomplete_steps = StepExecutionLog.objects.filter(
-            workflow_execution=self.execution,
+            workflow_instance=self.execution,
             step__in=steps,
             status__in=['not_started', 'running', 'failed']
         )

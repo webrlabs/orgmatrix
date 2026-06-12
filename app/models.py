@@ -609,15 +609,28 @@ class WorkflowStep(models.Model):
         verbose_name_plural = "Workflow Steps"
 
 class DocumentWorkflowInstance(models.Model):
-    """Model for tracking instances of workflows applied to documents"""
+    """A single run of a workflow applied to a document.
+
+    This model is the canonical "workflow run": it tracks both the
+    human-approval routing lifecycle (via WorkflowAssignment / ApprovalTask)
+    AND the automated execution lifecycle (via StepExecutionLog). The former
+    ``EnhancedWorkflowExecution`` model was merged into this one so there is a
+    single source of truth for a run's status, current step, and context.
+    The ``WorkflowRun`` alias (defined below) is the preferred name in new code.
+    """
     STATUS_CHOICES = (
         ('pending', 'Pending'),
         ('in_progress', 'In Progress'),
+        ('running', 'Running'),
         ('completed', 'Completed'),
         ('rejected', 'Rejected'),
+        ('failed', 'Failed'),
         ('cancelled', 'Cancelled'),
     )
-    
+
+    # Statuses that mean the run is no longer active.
+    TERMINAL_STATUSES = ('completed', 'rejected', 'failed', 'cancelled')
+
     document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='workflow_instances')
     workflow = models.ForeignKey(DocumentWorkflow, on_delete=models.CASCADE, related_name='instances')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
@@ -632,30 +645,68 @@ class DocumentWorkflowInstance(models.Model):
     due_date = models.DateTimeField(null=True, blank=True, help_text="Overall due date for workflow completion")
     initiated_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
-    
+
+    # --- Execution-tracking fields (merged in from EnhancedWorkflowExecution) ---
+    current_step_order = models.PositiveIntegerField(
+        default=1, help_text="Order of the step the engine is currently on")
+    execution_context = models.JSONField(
+        default=dict, blank=True, help_text="Accumulated context passed between steps during a run")
+    error_message = models.TextField(blank=True)
+    started_at = models.DateTimeField(
+        null=True, blank=True, help_text="When the execution engine began running this instance")
+
     def __str__(self):
         return f"{self.document.title} - {self.workflow.name}"
-    
+
     @property
     def is_overdue(self):
         """Check if workflow is overdue"""
-        if self.due_date and self.status not in ['completed', 'cancelled', 'rejected']:
+        if self.due_date and self.status not in self.TERMINAL_STATUSES:
             return timezone.now() > self.due_date
         return False
-    
+
     @property
     def progress_percentage(self):
-        """Calculate workflow completion percentage"""
+        """Completion percentage of the run.
+
+        Prefers engine step logs (the execution view of progress) and falls
+        back to approval assignments (the human-routing view) when the run
+        has not been driven through the execution engine.
+        """
+        total_steps = self.workflow.steps.count()
+        if total_steps and self.step_execution_logs.exists():
+            completed_steps = self.step_execution_logs.filter(status='completed').count()
+            return int((completed_steps / total_steps) * 100)
         total_assignments = self.assignments.count()
         if total_assignments == 0:
             return 0
         completed_assignments = self.assignments.filter(status__in=['approved', 'rejected']).count()
         return int((completed_assignments / total_assignments) * 100)
-    
+
+    @property
+    def duration(self):
+        """Duration of the run in seconds (engine started_at -> completed_at)."""
+        start = self.started_at
+        if not start:
+            return 0
+        if self.completed_at:
+            return (self.completed_at - start).total_seconds()
+        if self.status == 'running':
+            return (timezone.now() - start).total_seconds()
+        return 0
+
+    @property
+    def duration_formatted(self):
+        """Format duration as HH:MM:SS."""
+        seconds = int(self.duration)
+        hours, remainder = divmod(seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
     class Meta:
         ordering = ['-initiated_at']
-        verbose_name = "Document Workflow Instance"
-        verbose_name_plural = "Document Workflow Instances"
+        verbose_name = "Workflow Run"
+        verbose_name_plural = "Workflow Runs"
 
 class WorkflowAssignment(models.Model):
     """Model for tracking individual assignments within a workflow"""
@@ -761,7 +812,15 @@ class ApprovalTask(models.Model):
         self.save()
 
 
-# Execution-tracking models (EnhancedWorkflowExecution, StepExecutionLog,
+# Preferred name for a workflow run. DocumentWorkflowInstance was historically
+# named for document approvals, but after merging EnhancedWorkflowExecution into
+# it the model represents a single run of any workflow. New code should use
+# WorkflowRun; the original name is retained for the DB table and back-compat.
+WorkflowRun = DocumentWorkflowInstance
+
+
+# Execution-tracking models (StepExecutionLog, AIActionResult,
+# AIPromptTemplate, WorkflowAnalytics) live in
 # AIActionResult, AIPromptTemplate, WorkflowAnalytics) live in
 # enhanced_workflow_models.py. Importing the module here guarantees Django
 # registers those models whenever app.models is loaded.

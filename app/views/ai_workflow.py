@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from ..models import Document, DocumentWorkflow, DocumentWorkflowInstance, Person, WorkflowStep
 from ..enhanced_workflow_models import (
-    AIPromptTemplate, EnhancedWorkflowExecution, AIActionResult
+    AIPromptTemplate, AIActionResult
 )
 from ..enhanced_workflow_forms import AIPromptTestForm
 from ..llm.executor import get_llm_executor
@@ -145,16 +145,16 @@ class QuickAIWorkflowView(LoginRequiredMixin, FormView):
         execution_id = self.request.GET.get('execution')
         if execution_id:
             try:
-                execution = EnhancedWorkflowExecution.objects.get(id=execution_id)
+                execution = DocumentWorkflowInstance.objects.get(id=execution_id)
                 context['execution'] = execution
 
                 ai_result = AIActionResult.objects.filter(
-                    step_execution__workflow_execution=execution
+                    step_execution__workflow_instance=execution
                 ).first()
                 if ai_result:
                     context['ai_result'] = ai_result
 
-            except (EnhancedWorkflowExecution.DoesNotExist, ValueError):
+            except (DocumentWorkflowInstance.DoesNotExist, ValueError):
                 pass
 
         return context
